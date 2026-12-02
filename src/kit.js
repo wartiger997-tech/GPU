@@ -64,7 +64,7 @@ function renderStage() {
     <div class="kit__kicker">${s.kicker}</div>
     <h2 class="kit__title">${s.title}</h2>
     <p class="kit__intro">${s.intro}</p>
-    ${s.details ? `<div class="kit__block"><h3>Parts added</h3>${s.details.map((d) => `<div class="kit__detail"><b>${d.name}</b><span>${d.text}</span></div>`).join('')}</div>` : ''}
+    ${s.details ? `<div class="kit__block"><h3>Parts added</h3>${s.details.map((d) => `<div class="kit__detail"><b>${d.name}</b>${d.spec ? `<span class="kit__spec">${d.spec}</span>` : ''}<span>${d.text}</span></div>`).join('')}</div>` : ''}
     ${s.wiring ? `<div class="kit__block"><h3>Wiring</h3><ul class="kit__wiring">${s.wiring.map((w) => `<li>${w}</li>`).join('')}</ul></div>` : ''}
     ${code ? `<div class="kit__block"><h3>Code → hardware</h3><div class="kit__code">${code}</div></div>` : ''}
     ${s.checks ? checksHtml(s.checks) : ''}`;
