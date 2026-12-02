@@ -4068,7 +4068,133 @@ const procedural = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign, apis, storage, virtualization, benchmarking, networking, containers, shaderCaches, gpuPhysics, volumetrics, procedural];
+// ==========================================================================
+// CHAPTER 64 — Asset formats
+// ==========================================================================
+const assetFormats = {
+  id: 'asset-formats',
+  title: 'Asset Formats',
+  blurb: 'glTF, KTX2 and shipping textures the GPU can eat.',
+  lessons: [
+    {
+      id: 'gltf',
+      title: 'glTF',
+      summary: 'The JPEG of 3D — a compact, PBR scene format.',
+      steps: [
+        {
+          short: 'glTF',
+          title: 'One file, whole scene',
+          body: `<b>glTF</b> (“the JPEG of 3D”) packs meshes, materials, textures and animation into a
+                compact, PBR-based format. Engines import it directly, avoiding brittle custom
+                pipelines — the de-facto interchange standard for real-time 3D.`,
+          code: [
+            { t: '// load a .gltf scene', hw: 'vram' },
+            { t: 'upload meshes + textures', hw: 'die' },
+          ],
+          goals: [{ text: 'Compact PBR interchange', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', -12, 0, box(-12, 0, { w: 6, d: 6, h: 5, c: 'violet' }) + topText(-12, 0, 5, ['glTF'])),
+              N('die', 12, 0, gpu(12, 0, { c: 'green', w: 8, d: 8 }) + topText(12, 0, 16, ['GPU'])),
+            ],
+            flows: [{ route: ['vram', 'die'], kind: 'write', rate: 1.1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'ktx2',
+      title: 'KTX2 / Basis',
+      summary: 'GPU-compressed textures that transcode on load.',
+      steps: [
+        {
+          short: 'KTX2',
+          title: 'Compressed, and stays compressed',
+          body: `<b>KTX2</b> with <b>Basis</b> stores textures in a universal compressed form that
+                transcodes to the GPU’s native format (BCn/ASTC/ETC) at load. It stays compressed in
+                VRAM, saving memory and bandwidth vs raw RGBA.`,
+          code: [
+            { t: '// transcode to BC7/ASTC', hw: 'vram' },
+            { t: 'sample compressed in shader', hw: 'sm' },
+          ],
+          goals: [{ text: 'Stay compressed in VRAM', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', 0, 0, vram(0, 0, { c: 'blue' })),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['vram', 'sm'], kind: 'write', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 65 — Golden tests
+// ==========================================================================
+const goldenTests = {
+  id: 'golden-tests',
+  title: 'Golden Tests',
+  blurb: 'Compare rendered frames against reference images.',
+  lessons: [
+    {
+      id: 'image-compare',
+      title: 'Image comparison',
+      summary: 'Diff a frame against a reference within a threshold.',
+      steps: [
+        {
+          short: 'Diff',
+          title: 'Pixels, compared',
+          body: `A <b>golden test</b> renders a known scene and compares it to a stored reference image.
+                Because GPUs differ slightly, compare with a <b>per-pixel threshold</b> and a maximum
+                allowed error count — exact equality would fail on every other driver.`,
+          code: [
+            { t: 'diff = abs(render - golden)', hw: 'vram' },
+            { t: 'fail if pixels over threshold > N', hw: 'die' },
+          ],
+          goals: [{ text: 'Threshold, not exact', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', -12, 0, box(-12, 0, { w: 6, d: 6, h: 5, c: 'blue' }) + topText(-12, 0, 5, ['RENDER'])),
+              N('die', 12, 0, box(12, 0, { w: 6, d: 6, h: 5, c: 'green' }) + topText(12, 0, 5, ['GOLDEN'])),
+            ],
+            flows: [{ route: ['vram', 'die'], kind: 'msg', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'determinism',
+      title: 'Determinism',
+      summary: 'Pin seeds and order so tests reproduce.',
+      steps: [
+        {
+          short: 'Determinism',
+          title: 'Same input, same output',
+          body: `For reproducible golden tests, <b>pin</b> random seeds, atomics order and driver versions.
+                A test that flakes because an atomic reduction ran in a different order is worse than
+                no test — make the pipeline deterministic before you snapshot it.`,
+          code: [
+            { t: '// fixed seed, sorted atomics', hw: 'sm' },
+            { t: 'pin driver + GPU model in CI', hw: 'die' },
+          ],
+          goals: [{ text: 'Pin everything', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('sm', 0, 0, sm(0, 0, { w: 10, d: 10, h: 6 }) + topText(0, 0, 6, ['DETERMINISTIC'])),
+              N('die', 0, 12, gpu(0, 12, { c: 'blue' })),
+            ],
+            flows: [{ route: ['die', 'sm'], kind: 'msg', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign, apis, storage, virtualization, benchmarking, networking, containers, shaderCaches, gpuPhysics, volumetrics, procedural, assetFormats, goldenTests];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a

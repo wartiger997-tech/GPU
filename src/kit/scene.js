@@ -54,6 +54,11 @@ export function createScene(container, opts = {}) {
   grid.material.transparent = true;
   scene.add(grid);
 
+  // orientation gizmo (RGB axes) in a corner of the ground
+  const axes = new THREE.AxesHelper(6);
+  axes.position.set(-16, -1.4, 14);
+  scene.add(axes);
+
   const root = new THREE.Group();
   scene.add(root);
   let exploded = false;
