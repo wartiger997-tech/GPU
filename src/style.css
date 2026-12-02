@@ -74,6 +74,28 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .lesson small { display: block; color: var(--muted); font-weight: 400; font-size: 11px; margin-top: 2px; }
 
+/* search */
+.search { position: relative; margin: 0 4px 8px; }
+.search input {
+  width: 100%; padding: 8px 30px 8px 11px; font-size: 13px;
+  border: 1px solid var(--line-strong); border-radius: 10px;
+  background: var(--card); color: var(--ink);
+}
+.search input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.search .kbd {
+  position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
+  font-size: 11px; color: var(--muted); border: 1px solid var(--line-strong);
+  border-radius: 5px; padding: 0 5px; background: var(--sheet);
+}
+.noresults { color: var(--muted); font-size: 13px; padding: 8px; }
+
+/* node hover highlight */
+.node { transition: opacity .15s; }
+.node.dim { opacity: .28; }
+.node.hl { opacity: 1; }
+.node.hl > * { filter: drop-shadow(0 0 3px rgba(63,76,43,.6)); }
+.node:focus { outline: none; }
+
 /* Main */
 .main { display: flex; flex-direction: column; min-width: 0; }
 .topbar {
@@ -135,7 +157,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* Controls */
 .controls {
-  display: flex; align-items: center; gap: 10px;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line);
 }
 .controls .progress { flex: 1; }

@@ -8,12 +8,20 @@
 // ---------------------------------------------------------------------------
 import { j } from './iso.js';
 
-const KIND_COLOR = {
+export const KIND_COLOR = {
   write: '#3f4c2b', // green
   msg: '#2b3a52', // blue
   mine: '#8f2a22', // red (heat / loss)
   poison: '#8f2a22',
   req: '#5a4123',
+};
+
+export const KIND_LABEL = {
+  write: 'data / write',
+  msg: 'control / message',
+  mine: 'heat / loss',
+  poison: 'fault',
+  req: 'request',
 };
 
 export function renderScene(scene) {
@@ -27,7 +35,8 @@ export function renderScene(scene) {
       anchor.set(n.id, [sx, sy]);
       minX = Math.min(minX, sx - 160); maxX = Math.max(maxX, sx + 160);
       minY = Math.min(minY, sy - 220); maxY = Math.max(maxY, sy + 120);
-      return `<g>${n.svg}</g>`;
+      const label = n.label || n.id;
+      return `<g class="node" data-id="${n.id}" tabindex="0"><title>${label}</title>${n.svg}</g>`;
     })
     .join('');
 
@@ -43,12 +52,14 @@ export function renderScene(scene) {
 }
 
 // Animate packets for a rendered scene inside a container element.
-export function animate(container, rendered) {
+// opts: { speed=1, paused=false } — speed scales time; paused freezes motion.
+export function animate(container, rendered, opts = {}) {
   const svg = container.querySelector('svg.scene');
   if (!svg) return () => {};
   const layer = svg.querySelector('.packets');
   const { anchor, flows } = rendered;
   const NS = 'http://www.w3.org/2000/svg';
+  const state = { speed: opts.speed ?? 1, paused: !!opts.paused };
 
   // Pre-resolve each flow's polyline points.
   const tracks = flows
@@ -70,7 +81,7 @@ export function animate(container, rendered) {
     dots.push({ el: c, tr, t: 0 });
   };
 
-  let raf, last = performance.now(), acc = 0;
+  let raf, last = performance.now();
   const segLen = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
   const pointAt = (pts, t) => {
     // t in [0,1] over the whole polyline
@@ -89,7 +100,8 @@ export function animate(container, rendered) {
   };
 
   const frame = (now) => {
-    const dt = (now - last) / 1000; last = now; acc += dt;
+    const raw = (now - last) / 1000; last = now;
+    const dt = state.paused ? 0 : raw * state.speed;
     // spawn
     for (const tr of tracks) {
       tr._acc = (tr._acc || 0) + dt * tr.rate;
@@ -108,4 +120,23 @@ export function animate(container, rendered) {
   };
   raf = requestAnimationFrame(frame);
   return () => { cancelAnimationFrame(raf); dots.forEach((d) => d.el.remove()); dots.length = 0; };
+}
+
+// Highlight a node and everything connected to it by a flow; dim the rest.
+export function connectHighlight(svg, id, flows = []) {
+  if (!svg) return;
+  const connected = new Set([id]);
+  for (const f of flows) {
+    if (f.route.includes(id)) f.route.forEach((r) => connected.add(r));
+  }
+  svg.querySelectorAll('.node').forEach((g) => {
+    g.classList.toggle('hl', g.dataset.id === id);
+    g.classList.toggle('dim', !connected.has(g.dataset.id));
+  });
+}
+
+// Clear any highlight/dim state.
+export function clearHighlight(svg) {
+  if (!svg) return;
+  svg.querySelectorAll('.node').forEach((g) => g.classList.remove('hl', 'dim'));
 }
