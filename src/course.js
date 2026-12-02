@@ -1175,7 +1175,125 @@ const interconnects = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects];
+// ==========================================================================
+// CHAPTER 18 — Concurrency
+// ==========================================================================
+const concurrency = {
+  id: 'concurrency',
+  title: 'Concurrency',
+  blurb: 'Events, cooperative groups and grid-wide sync.',
+  lessons: [
+    {
+      id: 'events',
+      title: 'Events & timing',
+      summary: 'Measure kernels precisely with CUDA events.',
+      steps: [
+        {
+          short: 'Events',
+          title: 'A GPU-side stopwatch',
+          body: `<b>CUDA events</b> are markers recorded in a stream; the gap between two gives precise
+                GPU time (not wall-clock, which includes launch overhead). Use them to time kernels
+                and measure stream overlap instead of guessing with CPU timers.`,
+          code: [
+            { t: 'cudaEventRecord(start, s);', hw: 'die' },
+            { t: 'kernel<<<g,b,0,s>>>(d);', hw: 'die' },
+            { t: 'cudaEventRecord(stop, s);', hw: 'die' },
+          ],
+          goals: [{ text: 'Events time GPU work exactly', step: 0 }],
+          scene: () => ({
+            nodes: [N('die', 0, 0, gpu(0, 0, { c: 'green' }) + topText(0, 0, 16, ['KERNEL'])), N('sm', 12, 8, sm(12, 8, { w: 6, d: 6, h: 8 }))],
+            flows: [{ route: ['sm', 'die'], kind: 'msg', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'cooperative',
+      title: 'Cooperative groups',
+      summary: 'Grid-wide sync when blocks must agree.',
+      steps: [
+        {
+          short: 'Grid sync',
+          title: 'Sync the whole grid, not just a block',
+          body: `Normal <b>__syncthreads()</b> syncs one block. <span class="term">Cooperative groups</span>
+                + <b>grid.sync()</b> let every block rendezvous — needed for algorithms that cooperate
+                across the entire grid. The launch must reserve a whole SM per block (`,
+          code: [
+            { t: 'cg::grid_group grid = cg::this_grid();', hw: 'sm' },
+            { t: 'grid.sync();   // whole-grid barrier', hw: 'die' },
+          ],
+          goals: [{ text: 'grid.sync() barriers all blocks', step: 0 }],
+          scene: () => {
+            const nodes = [N('die', 0, 0, gpu(0, 0, { c: 'green', w: 12, d: 10 }) + topText(0, 0, 16, ['GRID']))];
+            for (let i = 0; i < 4; i++) nodes.push(N('sm', -9 + i * 6, 12, sm(-9 + i * 6, 12, { w: 5, d: 5, h: 6 })));
+            return { nodes, flows: [{ route: ['sm', 'die'], kind: 'msg', rate: 1 }, { route: ['die', 'sm'], kind: 'msg', rate: 1 }] };
+          },
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 19 — Deployment
+// ==========================================================================
+const deployment = {
+  id: 'deployment',
+  title: 'Deployment',
+  blurb: 'MIG partitions, MPS and running many workloads on one card.',
+  lessons: [
+    {
+      id: 'mig',
+      title: 'MIG partitions',
+      summary: 'Slice one A100/H100 into isolated instances.',
+      steps: [
+        {
+          short: 'MIG',
+          title: 'Hardware-level isolation',
+          body: `<b>MIG</b> (Multi-Instance GPU) splits a data-centre GPU into up to 7 isolated
+                instances, each with its own SMs, memory and caches — no noisy neighbours. It is
+                ideal for multi-tenant inference where strong isolation matters more than peak
+                utilisation.`,
+          code: [
+            { t: 'nvidia-smi mig -cgi 1g.5gb,2g.10gb -C', hw: 'die' },
+            { t: '// each instance looks like a small GPU', hw: 'vram' },
+          ],
+          goals: [{ text: 'Up to 7 isolated instances', step: 0 }],
+          scene: () => {
+            const nodes = [N('die', 0, 0, board(0, 0, { w: 20, d: 12 }) + topText(0, 0, 3, ['A100 / H100']))];
+            for (let i = 0; i < 4; i++) nodes.push(N('vram', -9 + i * 6, 0, box(-9 + i * 6, 0, { w: 4, d: 6, h: 6, z: 3, c: ['green', 'blue', 'orange', 'violet'][i] })));
+            return { nodes, flows: [] };
+          },
+        },
+      ],
+    },
+    {
+      id: 'mps',
+      title: 'MPS',
+      summary: 'Share one context with spatial concurrency.',
+      steps: [
+        {
+          short: 'MPS',
+          title: 'Concurrent kernels from many processes',
+          body: `The <b>Multi-Process Service</b> (MPS) lets multiple processes share one GPU context
+                with spatial concurrency — kernels from different processes run together, unlike the
+                default time-sliced context switch. It raises utilisation for small kernels.`,
+          code: [
+            { t: 'export CUDA_MPS_PIPE_DIRECTORY=/tmp/mps', hw: 'die' },
+            { t: 'nvidia-cuda-mps-control -d', hw: 'die' },
+          ],
+          goals: [{ text: 'MPS overlaps processes', step: 0 }],
+          scene: () => ({
+            nodes: [N('die', 0, 0, gpu(0, 0, { c: 'green', w: 12, d: 12 }) + topText(0, 0, 16, ['GPU'])), N('sm', -12, 10, sm(-12, 10, { w: 5, d: 5, h: 6 })), N('vram', 12, 10, sm(12, 10, { w: 5, d: 5, h: 6 }))],
+            flows: [{ route: ['sm', 'die'], kind: 'msg', rate: 1.2 }, { route: ['vram', 'die'], kind: 'msg', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
