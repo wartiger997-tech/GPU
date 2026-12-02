@@ -1293,7 +1293,134 @@ const deployment = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment];
+// ==========================================================================
+// CHAPTER 20 — Data movement
+// ==========================================================================
+const dataMovement = {
+  id: 'data-movement',
+  title: 'Data Movement',
+  blurb: 'GPUDirect, zero-copy and RDMA — avoid the CPU round-trip.',
+  lessons: [
+    {
+      id: 'gpudirect',
+      title: 'GPUDirect',
+      summary: 'NIC/storage DMA straight to VRAM, skipping the CPU.',
+      steps: [
+        {
+          short: 'GPUDirect',
+          title: 'Peer-to-peer, no host bounce',
+          body: `<b>GPUDirect</b> (P2P, Storage, RDMA) lets a NIC or SSD write directly into GPU
+                memory over PCIe/NVLink, bypassing a copy through host RAM. This slashes latency for
+                multi-GPU and storage-heavy workloads like checkpointing and distributed training.`,
+          code: [
+            { t: '// NIC -> VRAM directly (GPUDirect RDMA)', hw: 'vram' },
+            { t: 'cudaMemcpyPeerAsync between GPUs', hw: 'die' },
+          ],
+          goals: [{ text: 'Skip the host bounce', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', 0, 0, vram(0, 0, { c: 'violet' })),
+              N('pcie', -12, 0, box(-12, 0, { w: 5, d: 6, h: 4, c: 'yellow' }) + topText(-12, 0, 4, ['NIC'])),
+              N('die', 12, 0, gpu(12, 0, { c: 'green' })),
+            ],
+            flows: [{ route: ['pcie', 'vram'], kind: 'write', rate: 1.2 }, { route: ['vram', 'die'], kind: 'msg', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'zero-copy',
+      title: 'Zero-copy',
+      summary: 'Mapped host memory the GPU reads in place.',
+      steps: [
+        {
+          short: 'Zero-copy',
+          title: 'No explicit copy at all',
+          body: `With <b>zero-copy</b> (mapped pinned host memory), the GPU reads host RAM directly over
+                PCIe — no cudaMemcpy. It is great for tiny, one-shot transfers but slow for bulk data
+                because every access pays PCIe latency; use it sparingly.`,
+          code: [
+            { t: 'cudaHostAlloc(&h, n, cudaHostAllocMapped);', hw: 'pcie' },
+            { t: 'kernel reads h directly  // zero-copy', hw: 'die' },
+          ],
+          goals: [{ text: 'Mapped host memory, no copy', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('pcie', 0, 0, box(0, 0, { w: 10, d: 6, h: 4, c: 'yellow' }) + topText(0, 0, 4, ['HOST MEM'])),
+              N('die', 0, 12, gpu(0, 12, { c: 'green' }) + topText(0, 12, 16, ['KERNEL'])),
+            ],
+            flows: [{ route: ['pcie', 'die'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 21 — Power & thermals
+// ==========================================================================
+const powerThermal = {
+  id: 'power-thermal',
+  title: 'Power & Thermals',
+  blurb: 'Power limits, transient spikes and the thermal envelope.',
+  lessons: [
+    {
+      id: 'power-limit',
+      title: 'Power limit',
+      summary: 'The board caps clocks to stay inside a wattage budget.',
+      steps: [
+        {
+          short: 'Power cap',
+          title: 'A hard ceiling on watts',
+          body: `Every card has a <b>power limit</b> (e.g. 320 W). When draw hits it, <b>GPU Boost</b>
+                trims clocks to stay under. Raising the limit (if the cooler allows) raises sustained
+                clocks; lowering it trades performance for efficiency and quieter fans.`,
+          code: [
+            { t: 'nvidia-smi -pl 300   # set 300 W limit', hw: 'die' },
+            { t: '// clocks adapt to stay under the cap', hw: 'vrm' },
+          ],
+          goals: [{ text: 'Clocks capped by wattage', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vrm', -12, 0, box(-12, 0, { w: 5, d: 5, h: 6, c: 'orange' }) + topText(-12, 0, 6, ['POWER'])),
+              N('die', 12, 0, gpu(12, 0, { c: 'green' }) + topText(12, 0, 16, ['DIE'])),
+            ],
+            flows: [{ route: ['vrm', 'die'], kind: 'write', rate: 1.1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'transients',
+      title: 'Transient spikes',
+      summary: 'Microsecond power spikes can trip PSU protection.',
+      steps: [
+        {
+          short: 'Spikes',
+          title: 'Fast, brief, and dangerous',
+          body: `Modern GPUs draw <span class="term">transient</span> spikes far above the average for
+                microseconds. A weak or ageing PSU can trip its over-current protection and shut down.
+                Quality PSUs and 12VHPWR with sense pins handle these spikes safely.`,
+          code: [
+            { t: '// avg 320 W, transient up to ~1.8x', hw: 'die' },
+            { t: '// 12VHPWR sense pins detect seating', hw: 'pcie' },
+          ],
+          goals: [{ text: 'Spikes ≫ average draw', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'red' }) + topText(0, 0, 16, ['DIE'])),
+              N('pcie', 0, 12, box(0, 12, { w: 10, d: 6, h: 4, c: 'yellow' }) + topText(0, 12, 4, ['12VHPWR'])),
+            ],
+            flows: [{ route: ['pcie', 'die'], kind: 'poison', rate: 1.3 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
