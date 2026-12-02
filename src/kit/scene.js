@@ -156,6 +156,7 @@ export function createScene(container, opts = {}) {
         for (const p of steps[s].parts) {
           const m = makePart(p);
           m.userData.step = s;
+          if (s === upto && upto > 0) m.userData.grow = 0.001; // animate new parts growing in
           if (exploded) m.position.y += idx * 1.6; // lift each part for an exploded view
           m.traverse((o) => { if (o.isMesh && o.material) { o.material.emissive = new THREE.Color(0x45c7b6); o.material.emissiveIntensity = 0; o.material.wireframe = wireframe; allMeshes.push(o); } });
           root.add(m);
@@ -188,6 +189,14 @@ export function createScene(container, opts = {}) {
         for (let i = 0; i < allMeshes.length; i++) {
           const wave = Math.sin(t - i * 0.5);
           allMeshes[i].material.emissiveIntensity = 0.25 + 0.35 * (wave * 0.5 + 0.5);
+        }
+      }
+      // grow-in animation for freshly added parts
+      for (const c of root.children) {
+        if (c.userData.grow != null && c.userData.grow < 1) {
+          c.userData.grow = Math.min(1, c.userData.grow + 0.08);
+          const g = c.userData.grow;
+          c.scale.setScalar(g < 1 ? g : 1);
         }
       }
       renderer.render(scene, camera);

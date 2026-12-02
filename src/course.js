@@ -3689,7 +3689,136 @@ const benchmarking = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign, apis, storage, virtualization, benchmarking];
+// ==========================================================================
+// CHAPTER 58 — Networking
+// ==========================================================================
+const networking = {
+  id: 'networking',
+  title: 'Networking',
+  blurb: 'InfiniBand, RDMA and NCCL for multi-node jobs.',
+  lessons: [
+    {
+      id: 'infiniband',
+      title: 'InfiniBand',
+      summary: 'Low-latency, high-bandwidth interconnect for clusters.',
+      steps: [
+        {
+          short: 'IB',
+          title: 'Built for scale-out',
+          body: `<b>InfiniBand</b> is a switched fabric with RDMA and very low latency, the backbone of
+                GPU clusters. Unlike TCP/IP it offloads transport to the NIC, so message passing
+                between nodes barely touches the CPU.`,
+          code: [
+            { t: '// RDMA write across nodes', hw: 'pcie' },
+            { t: 'GPU0(nodeA) <-> GPU1(nodeB)', hw: 'die' },
+          ],
+          goals: [{ text: 'RDMA, CPU-free transport', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', -12, 0, gpu(-12, 0, { c: 'green' }) + topText(-12, 0, 16, ['NODE A'])),
+              N('pcie', 0, 0, box(0, 0, { w: 8, d: 4, h: 3, c: 'yellow' }) + topText(0, 0, 3, ['IB FABRIC'])),
+              N('vram', 12, 0, gpu(12, 0, { c: 'blue' }) + topText(12, 0, 16, ['NODE B'])),
+            ],
+            flows: [{ route: ['die', 'pcie'], kind: 'msg', rate: 1.2 }, { route: ['pcie', 'vram'], kind: 'msg', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'nccl',
+      title: 'NCCL',
+      summary: 'Collectives that use NVLink and IB automatically.',
+      steps: [
+        {
+          short: 'NCCL',
+          title: 'All-reduce, done right',
+          body: `<b>NCCL</b> (NVIDIA Collective Communications Library) implements all-reduce,
+                all-gather and friends, automatically picking NVLink within a node and InfiniBand
+                across nodes. Frameworks call it so you rarely write the transport yourself.`,
+          code: [
+            { t: 'ncclAllReduce(send, recv, n, SUM, comm)', hw: 'die' },
+            { t: '// uses NVLink + IB under the hood', hw: 'pcie' },
+          ],
+          goals: [{ text: 'Collectives over NVLink + IB', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'green', w: 12, d: 10 }) + topText(0, 0, 16, ['NCCL'])),
+              N('pcie', -14, 10, box(-14, 10, { w: 4, d: 4, h: 4, c: 'yellow' })),
+              N('vram', 14, 10, box(14, 10, { w: 4, d: 4, h: 4, c: 'blue' })),
+            ],
+            flows: [{ route: ['pcie', 'die'], kind: 'msg', rate: 1.1 }, { route: ['die', 'vram'], kind: 'msg', rate: 1.1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 59 — Containers
+// ==========================================================================
+const containers = {
+  id: 'containers',
+  title: 'Containers',
+  blurb: 'Docker GPU support and Kubernetes device plugins.',
+  lessons: [
+    {
+      id: 'nvidia-container',
+      title: 'NVIDIA Container Toolkit',
+      summary: 'Expose the GPU to Docker with the runtime.',
+      steps: [
+        {
+          short: 'Docker GPU',
+          title: 'GPU inside a container',
+          body: `The <b>NVIDIA Container Toolkit</b> wires the driver into Docker so a container sees
+                the GPU: set the runtime and --gpus all, and the toolkit mounts the driver libraries
+                and device nodes. The host driver still owns the hardware.`,
+          code: [
+            { t: 'docker run --gpus all nvidia/cuda', hw: 'die' },
+            { t: '// host driver + device nodes', hw: 'pcie' },
+          ],
+          goals: [{ text: '--gpus all mounts the GPU', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'green', w: 12, d: 10 }) + topText(0, 0, 16, ['CONTAINER'])),
+              N('pcie', 0, 12, box(0, 12, { w: 10, d: 5, h: 3, c: 'blue' })),
+            ],
+            flows: [{ route: ['pcie', 'die'], kind: 'msg', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'k8s-device',
+      title: 'K8s device plugin',
+      summary: 'Schedule GPU pods with the device plugin.',
+      steps: [
+        {
+          short: 'K8s GPU',
+          title: 'GPUs as a schedulable resource',
+          body: `The <b>Kubernetes device plugin</b> advertises GPUs as a resource (nvidia.com/gpu).
+                Pods request them like CPU/memory, and the scheduler places them on a node with a
+                free GPU — the standard way to run GPU workloads on a cluster.`,
+          code: [
+            { t: 'resources: nvidia.com/gpu: 1', hw: 'die' },
+            { t: '// scheduler picks a GPU node', hw: 'pcie' },
+          ],
+          goals: [{ text: 'Request nvidia.com/gpu', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('pcie', 0, 0, board(0, 0, { w: 20, d: 10 }) + topText(0, 0, 3, ['K8S NODE'])),
+              N('die', -8, 0, gpu(-8, 0, { c: 'green', w: 5, d: 5, h: 5, z: 3 })),
+              N('vram', 8, 0, gpu(8, 0, { c: 'blue', w: 5, d: 5, h: 5, z: 3 })),
+            ],
+            flows: [],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign, apis, storage, virtualization, benchmarking, networking, containers];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
