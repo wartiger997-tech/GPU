@@ -1,0 +1,309 @@
+// course.js — all course content, as data.
+// ---------------------------------------------------------------------------
+// Structure mirrors the reference site:
+//   course  = [ chapter, ... ]
+//   chapter = { id, title, blurb, lessons: [ lesson, ... ] }
+//   lesson  = { id, title, summary, steps: [ step, ... ] }
+//   step    = { short, title, body, goals?, scene() }
+//
+// scene() returns { nodes:[{id,x,y,svg}], flows:[{route,kind,rate?}] }.
+// The renderer projects (x,y) with the iso engine and animates `flows` as
+// little packets travelling along the route (node-to-node).
+// ---------------------------------------------------------------------------
+import { j } from './iso.js';
+import { gpu, vram, board, sm, thread, box, cylinder, panel, topText } from './shapes.js';
+
+// small helper: build a node record
+const N = (id, x, y, svg) => ({ id, x, y, svg });
+
+// ==========================================================================
+// CHAPTER 1 — Foundations
+// ==========================================================================
+const foundations = {
+  id: 'foundations',
+  title: 'Foundations',
+  blurb: 'What a GPU actually is, and why it is built the opposite way to a CPU.',
+  lessons: [
+    {
+      id: 'cpu-vs-gpu',
+      title: 'CPU vs GPU',
+      summary: 'A few fast cores versus thousands of simple ones.',
+      steps: [
+        {
+          short: 'The two designs',
+          title: 'Two ways to spend a transistor budget',
+          body: `A <span class="term">CPU</span> has a handful of powerful cores with big caches and
+                branch predictors — it is <em>latency</em>-optimised. A <span class="term">GPU</span>
+                has thousands of tiny cores and very little cache — it is <em>throughput</em>-optimised.
+                Same silicon, opposite trade-off.`,
+          goals: [
+            { text: 'CPU = few strong cores', step: 0 },
+            { text: 'GPU = many weak cores', step: 1 },
+          ],
+          scene: () => ({
+            nodes: [
+              N('cpu', -8, 0, gpu(-8, 0, { c: 'blue' }) + topText(-8, 0, 16, ['CPU', '4 cores'])),
+              N('gpu', 8, 0, gpu(8, 0, { c: 'green', w: 9, d: 9 }) + topText(8, 0, 16, ['GPU', '4096 cores'])),
+            ],
+            flows: [],
+          }),
+        },
+        {
+          short: 'SIMT',
+          title: 'One instruction, thousands of threads',
+          body: `GPUs run <span class="term">SIMT</span> — Single Instruction, Multiple Threads.
+                Threads are grouped into <span class="term">warps</span> (32 on NVIDIA) that all
+                execute the same instruction in lock-step, each on its own data.`,
+          goals: [{ text: 'Threads share one instruction', step: 0 }],
+          scene: () => {
+            const nodes = [];
+            for (let i = 0; i < 8; i++) nodes.push(N('t' + i, -10 + i * 3, 0, thread(-10 + i * 3, 0, { c: 'yellow' })));
+            nodes.push(N('ctl', 0, 10, gpu(0, 10, { c: 'orange', w: 8, d: 4, h: 10 }) + topText(0, 10, 10, ['WARP', 'add'])));
+            return { nodes, flows: [{ route: ['ctl', 't0', 't1', 't2', 't3'], kind: 'msg', rate: 1.2 }] };
+          },
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 2 — Memory hierarchy
+// ==========================================================================
+const memory = {
+  id: 'memory',
+  title: 'Memory Hierarchy',
+  blurb: 'Registers, shared memory, L2 and HBM — fast and small at the top, big and slow at the bottom.',
+  lessons: [
+    {
+      id: 'mem-tiers',
+      title: 'The memory pyramid',
+      summary: 'Every level is bigger and slower than the one above it.',
+      steps: [
+        {
+          short: 'The pyramid',
+          title: 'Four tiers of GPU memory',
+          body: `From fastest to slowest: <b>registers</b> (per-thread), <b>shared / L1</b> (per-block),
+                <b>L2</b> (whole die), and <b>HBM / GDDR</b> (off-chip). Bandwidth drops and latency
+                rises as you go down.`,
+          goals: [
+            { text: 'Registers: ~0 cycles', step: 0 },
+            { text: 'HBM: hundreds of cycles', step: 1 },
+          ],
+          scene: () => ({
+            nodes: [
+              N('reg', 0, -12, box(0, -12, { w: 5, d: 5, h: 8, c: 'green' }) + topText(0, -12, 8, ['REG'])),
+              N('s1', -9, -2, box(-9, -2, { w: 5, d: 5, h: 12, c: 'yellow' }) + topText(-9, -2, 12, ['SMEM'])),
+              N('l2', 9, -2, box(9, -2, { w: 6, d: 6, h: 16, c: 'orange' }) + topText(9, -2, 16, ['L2'])),
+              N('hbm', 0, 10, vram(0, 10, { c: 'violet', h: 26 })),
+            ],
+            flows: [
+              { route: ['hbm', 'l2'], kind: 'write', rate: 0.7 },
+              { route: ['l2', 's1'], kind: 'write', rate: 0.9 },
+              { route: ['s1', 'reg'], kind: 'write', rate: 1.3 },
+            ],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 3 — CUDA programming model
+// ==========================================================================
+const cuda = {
+  id: 'cuda',
+  title: 'CUDA Model',
+  blurb: 'Grids, blocks and threads — how you map a problem onto the hardware.',
+  lessons: [
+    {
+      id: 'grid-block-thread',
+      title: 'Grid · Block · Thread',
+      summary: 'A three-level launch hierarchy.',
+      steps: [
+        {
+          short: 'The hierarchy',
+          title: 'Threads live in blocks, blocks live in a grid',
+          body: `You launch a <span class="term">kernel</span> as a <b>grid</b> of <b>blocks</b>, each block
+                holding many <b>threads</b>. Blocks are the unit the scheduler hands to an SM, so a
+                block never spans two SMs.`,
+          goals: [
+            { text: 'Thread → Block → Grid', step: 0 },
+            { text: 'One block runs on one SM', step: 1 },
+          ],
+          scene: () => {
+            const nodes = [N('grid', 0, 12, board(0, 12, { w: 20, d: 10 }) + topText(0, 12, 3, ['GRID']))];
+            let k = 0;
+            for (let b = 0; b < 4; b++) {
+              const bx = -9 + (b % 2) * 10, by = -4 + Math.floor(b / 2) * 8;
+              nodes.push(N('blk' + b, bx, by, sm(bx, by) + topText(bx, by, 8, ['block'])));
+              for (let t = 0; t < 3; t++) {
+                nodes.push(N('th' + k, bx - 2 + t * 2, by - 2, thread(bx - 2 + t * 2, by - 2, { c: 'yellow' })));
+                k++;
+              }
+            }
+            return { nodes, flows: [{ route: ['grid', 'blk0'], kind: 'msg', rate: 1 }, { route: ['grid', 'blk3'], kind: 'msg', rate: 1 }] };
+          },
+        },
+        {
+          short: 'Coalescing',
+          title: 'Adjacent threads, adjacent memory',
+          body: `A warp reads best when its 32 threads touch <b>contiguous</b> addresses — one memory
+                transaction. Scattered access is <span class="term">uncoalesced</span> and gets split
+                into many transactions.`,
+          goals: [{ text: 'Coalesced = 1 transaction', step: 0 }, { text: 'Strided = many', step: 1 }],
+          scene: () => {
+            const nodes = [];
+            for (let i = 0; i < 6; i++) nodes.push(N('m' + i, -12 + i * 4, 8, vram(-12 + i * 4, 8, { r: 2, h: 14, c: i < 3 ? 'violet' : 'blue' })));
+            for (let i = 0; i < 3; i++) nodes.push(N('t' + i, -12 + i * 4, -4, thread(-12 + i * 4, -4, { c: 'yellow' })));
+            return { nodes, flows: [{ route: ['t0', 'm0'], kind: 'write', rate: 1.4 }, { route: ['t1', 'm1'], kind: 'write', rate: 1.4 }, { route: ['t2', 'm2'], kind: 'write', rate: 1.4 }] };
+          },
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 4 — GPU board / hardware development
+// ==========================================================================
+const boardDev = {
+  id: 'board',
+  title: 'Board Development',
+  blurb: 'The physical card: PCB, PCIe, power stages, VRAM and cooling.',
+  lessons: [
+    {
+      id: 'card-anatomy',
+      title: 'Anatomy of a graphics card',
+      summary: 'Every component on the PCB and what it does.',
+      steps: [
+        {
+          short: 'The board',
+          title: 'What is on the PCB',
+          body: `A graphics card is a <b>PCB</b> carrying the <b>GPU die</b>, a ring of <b>VRAM</b> chips,
+                a <b>power stage (VRM)</b>, a <b>PCIe connector</b>, and a <b>cooler</b> on top.`,
+          goals: [
+            { text: 'GPU + VRAM + VRM + PCIe', step: 0 },
+            { text: 'Cooler sits above the die', step: 1 },
+          ],
+          scene: () => {
+            const nodes = [N('pcb', 0, 0, board(0, 0) + topText(0, 0, 3, ['PCB']))];
+            nodes.push(N('die', 0, 0, gpu(0, 0, { c: 'green', w: 8, d: 8, h: 6, z: 3 }) + topText(0, 0, 9, ['GPU DIE'])));
+            const pos = [[-8, -4], [8, -4], [-8, 4], [8, 4]];
+            pos.forEach((p, i) => nodes.push(N('v' + i, p[0], p[1], vram(p[0], p[1], { r: 2.4, h: 8, z: 3, c: 'violet' }))));
+            nodes.push(N('vrm', -10, 0, box(-10, 0, { w: 3, d: 6, h: 5, z: 3, c: 'orange' }) + topText(-10, 0, 8, ['VRM'])));
+            nodes.push(N('pcie', 11, 0, box(11, 0, { w: 3, d: 9, h: 2, z: 3, c: 'yellow' })));
+            return { nodes, flows: [{ route: ['pcie', 'vrm', 'die'], kind: 'write', rate: 0.8 }, { route: ['die', 'v0'], kind: 'write', rate: 1.1 }, { route: ['die', 'v3'], kind: 'write', rate: 1.1 }] };
+          },
+        },
+        {
+          short: 'Power delivery',
+          title: 'The VRM turns 12 V into ~1 V',
+          body: `The <span class="term">VRM</span> (voltage regulator module) steps the 12 V from the
+                PCIe slot and power cables down to the ~1 V the die needs, at hundreds of amps.
+                More phases = cleaner, cooler power.`,
+          goals: [{ text: '12 V → ~1 V at high current', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('src', -12, 0, cylinder(-12, 0, { r: 3, h: 10, c: 'red' }) + topText(-12, 0, 10, ['12V'])),
+              N('vrm', 0, 0, box(0, 0, { w: 8, d: 6, h: 8, c: 'orange' }) + topText(0, 0, 8, ['VRM', 'phases'])),
+              N('die', 12, 0, gpu(12, 0, { c: 'green' }) + topText(12, 0, 16, ['1.0V'])),
+            ],
+            flows: [{ route: ['src', 'vrm'], kind: 'write', rate: 0.9 }, { route: ['vrm', 'die'], kind: 'write', rate: 1.2 }],
+          }),
+        },
+        {
+          short: 'Cooling',
+          title: 'Heat is the limit',
+          body: `A 350 W card dumps heat into a <b>vapour chamber</b> and fin stack; fans push air through.
+                The <span class="term">thermal</span> design, not the silicon, often sets the clock speed.`,
+          goals: [{ text: 'Die → cold plate → fins → air', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'red' }) + topText(0, 0, 16, ['DIE'])),
+              N('plate', 0, 0, box(0, 0, { w: 10, d: 10, h: 2, z: 18, c: 'blue' })),
+              N('fin', 0, 0, box(0, 0, { w: 10, d: 10, h: 8, z: 20, c: 'violet' }) + topText(0, 0, 28, ['FINS'])),
+            ],
+            flows: [{ route: ['die', 'plate'], kind: 'mine', rate: 0.8 }, { route: ['plate', 'fin'], kind: 'mine', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 5 — Advanced
+// ==========================================================================
+const advanced = {
+  id: 'advanced',
+  title: 'Advanced',
+  blurb: 'Tensor cores, ray tracing and scaling across many GPUs.',
+  lessons: [
+    {
+      id: 'tensor-cores',
+      title: 'Tensor cores',
+      summary: 'Hardware that does a whole matrix multiply in one cycle.',
+      steps: [
+        {
+          short: 'Matrix units',
+          title: 'A 4×4 multiply as one instruction',
+          body: `A <span class="term">tensor core</span> performs a small matrix-multiply-accumulate
+                (D = A·B + C) in a single clock. This is why GPUs dominate deep-learning training
+                and inference.`,
+          goals: [{ text: 'One instruction = one matmul', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('a', -12, -4, box(-12, -4, { w: 5, d: 5, h: 6, c: 'blue' }) + topText(-12, -4, 6, ['A'])),
+              N('b', -12, 4, box(-12, 4, { w: 5, d: 5, h: 6, c: 'violet' }) + topText(-12, 4, 6, ['B'])),
+              N('tc', 2, 0, gpu(2, 0, { c: 'green', w: 8, d: 8 }) + topText(2, 0, 16, ['TENSOR CORE'])),
+              N('c', 14, 0, box(14, 0, { w: 5, d: 5, h: 6, c: 'orange' }) + topText(14, 0, 6, ['C'])),
+            ],
+            flows: [{ route: ['a', 'tc'], kind: 'write', rate: 1 }, { route: ['b', 'tc'], kind: 'write', rate: 1 }, { route: ['tc', 'c'], kind: 'write', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'multi-gpu',
+      title: 'Scaling to many GPUs',
+      summary: 'NVLink and PCIe tie cards together.',
+      steps: [
+        {
+          short: 'NVLink',
+          title: 'Cards talk over a fast interconnect',
+          body: `Multiple GPUs are joined by <span class="term">NVLink</span> (up to ~900 GB/s) so they
+                can exchange tensors without going through the CPU. PCIe is the slower fallback.`,
+          goals: [{ text: 'NVLink ≫ PCIe for GPU-to-GPU', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('g0', -10, 0, gpu(-10, 0, { c: 'green' }) + topText(-10, 0, 16, ['GPU 0'])),
+              N('g1', 10, 0, gpu(10, 0, { c: 'green' }) + topText(10, 0, 16, ['GPU 1'])),
+              N('g2', 0, 10, gpu(0, 10, { c: 'green' }) + topText(0, 10, 16, ['GPU 2'])),
+            ],
+            flows: [
+              { route: ['g0', 'g1'], kind: 'msg', rate: 1.3 },
+              { route: ['g1', 'g2'], kind: 'msg', rate: 1.3 },
+              { route: ['g2', 'g0'], kind: 'msg', rate: 1.3 },
+            ],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced];
+
+// Learning resources — real repos/tutorials to go deeper (the "use the codes
+// from the repo" ask). Surfaced in the UI's Resources panel.
+export const resources = [
+  { name: 'CUDA C++ Programming Guide (NVIDIA)', url: 'https://docs.nvidia.com/cuda/cuda-c-programming-guide/', note: 'The authoritative model: grids, blocks, memory.' },
+  { name: 'cuda-samples (NVIDIA)', url: 'https://github.com/NVIDIA/cuda-samples', note: 'Runnable kernels for every concept here.' },
+  { name: 'tinygrad', url: 'https://github.com/tinygrad/tinygrad', note: 'A tiny, readable GPU/accelerator framework.' },
+  { name: 'WebGPU Fundamentals', url: 'https://webgpufundamentals.org/', note: 'Learn GPU pipelines from JS in the browser.' },
+  { name: 'The CUDA Handbook', url: 'https://github.com/ArchaicSoftware/cuda-handbook', note: 'Deep dives + code on the CUDA runtime.' },
+  { name: 'How to build a GPU (course notes)', url: 'https://github.com/ GPUs-for-systems', note: 'Board + architecture study material.' },
+  { name: 'designed-to-scale (interaction reference)', url: 'https://designed-to-scale.vercel.app/', note: 'The site whose isometric step-through model inspired this project.' },
+];

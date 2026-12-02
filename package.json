@@ -1,0 +1,16 @@
+{
+  "name": "gpu-development-course",
+  "version": "1.0.0",
+  "description": "An interactive GPU development & GPU board development course — each idea is an animated isometric diagram you step through. Inspired by the interaction model of designed-to-scale.vercel.app.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": ["gpu", "cuda", "webgl", "isometric", "course", "board", "hardware"],
+  "license": "MIT",
+  "devDependencies": {
+    "vite": "^5.4.0"
+  }
+}
