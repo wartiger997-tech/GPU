@@ -531,7 +531,135 @@ const precision = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision];
+// ==========================================================================
+// CHAPTER 8 — Advanced CUDA
+// ==========================================================================
+const advancedCuda = {
+  id: 'advanced-cuda',
+  title: 'Advanced CUDA',
+  blurb: 'Bank conflicts, streams and unified memory — the next performance tier.',
+  lessons: [
+    {
+      id: 'bank-conflicts',
+      title: 'Shared-memory banks',
+      summary: '32 banks, one access each per cycle — or they serialise.',
+      steps: [
+        {
+          short: 'Banks',
+          title: 'Stride 32 hits one bank',
+          body: `Shared memory splits into <b>32 banks</b>. A warp accesses one word per bank per cycle;
+                if two threads hit the same bank it is a <span class="term">bank conflict</span> and the
+                access serialises. Padding the array (e.g. <b>+1</b>) shifts columns apart and removes
+                the conflict for power-of-two strides.`,
+          code: [
+            { t: '__shared__ float s[32][33];   // +1 pad', hw: 's1' },
+            { t: 'float v = s[tid][k];        // no conflict', hw: 's1' },
+            { t: '// s[32][32] would conflict on column', hw: 'sm' },
+          ],
+          goals: [{ text: 'Pad to avoid bank conflicts', step: 0 }],
+          scene: () => {
+            const nodes = [N('sm', 0, 0, sm(0, 0, { w: 12, d: 12, h: 8 }) + topText(0, 0, 8, ['SM'])), N('s1', 0, 12, box(0, 12, { w: 12, d: 6, h: 5, c: 'yellow' }) + topText(0, 12, 5, ['SMEM 32 banks']))];
+            return { nodes, flows: [{ route: ['s1', 'sm'], kind: 'write', rate: 1.3 }] };
+          },
+        },
+      ],
+    },
+    {
+      id: 'streams',
+      title: 'Streams & overlap',
+      summary: 'Copy and compute at the same time on different streams.',
+      steps: [
+        {
+          short: 'Streams',
+          title: 'Overlap transfer and kernel',
+          body: `A <span class="term">CUDA stream</span> is an ordered queue of work. Using two streams lets a
+                memory copy on one overlap a kernel on another, hiding transfer latency. Events measure
+                the overlap; the default stream serialises everything unless you ask for concurrency.`,
+          code: [
+            { t: 'cudaMemcpyAsync(d, h, n, ..., s1);', hw: 'pcie' },
+            { t: 'kernel<<<g, b, 0, s2>>>(d);', hw: 'die' },
+            { t: '// s1 copy ‖ s2 compute', hw: 'sm' },
+          ],
+          goals: [{ text: 'Overlap copy with compute', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('pcie', -12, 0, box(-12, 0, { w: 5, d: 8, h: 4, c: 'yellow' }) + topText(-12, 0, 4, ['COPY'])),
+              N('die', 12, 0, gpu(12, 0, { c: 'green' }) + topText(12, 0, 16, ['KERNEL'])),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['pcie', 'die'], kind: 'msg', rate: 1 }, { route: ['die', 'sm'], kind: 'write', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 9 — Board in depth
+// ==========================================================================
+const boardInDepth = {
+  id: 'board-depth',
+  title: 'Board In Depth',
+  blurb: 'Layer stackup, boost clocks and display outputs on a real card.',
+  lessons: [
+    {
+      id: 'stackup',
+      title: 'PCB layer stackup',
+      summary: 'Signal / ground / power layers laminated together.',
+      steps: [
+        {
+          short: 'Stackup',
+          title: '10–14 copper layers',
+          body: `A high-end card PCB is a sandwich: outer <b>signal</b> layers, inner <b>ground</b> and
+                <b>power</b> planes, and prepreg/FR-4 between. Solid reference planes give controlled
+                impedance for PCIe and memory traces; more layers ease routing and improve signal integrity.`,
+          code: [
+            { t: 'L1 signal  →  L2 ground', hw: 'pcb' },
+            { t: 'L3 power   →  L4 signal ...', hw: 'pcb' },
+          ],
+          goals: [{ text: 'Planes give controlled impedance', step: 0 }],
+          scene: () => {
+            const nodes = [];
+            const cols = ['green', 'blue', 'orange', 'violet'];
+            for (let i = 0; i < 4; i++) nodes.push(N('pcb', 0, 0, box(0, 0, { w: 16, d: 10, h: 1, z: i * 2.2, c: cols[i] })));
+            return { nodes, flows: [] };
+          },
+        },
+      ],
+    },
+    {
+      id: 'boost',
+      title: 'Clock & boost',
+      summary: 'Base, game and boost clocks move with power and heat.',
+      steps: [
+        {
+          short: 'Boost',
+          title: 'Clocks float on a power budget',
+          body: `A card runs at <b>base</b>, <b>game</b> and <b>boost</b> clocks; the boost bin holds only
+                while the power limit, voltage and temperature allow. NVIDIA's <span class="term">GPU
+                Boost</span> ticks the clock up or down every few milliseconds to stay inside the board's
+                power and thermal envelope.`,
+          code: [
+            { t: '// clock capped by power, temp, voltage', hw: 'die' },
+            { t: 'nvidia-smi -lgc 210   // lock graphics clock', hw: 'die' },
+          ],
+          goals: [{ text: 'Boost floats on power + heat', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'green' }) + topText(0, 0, 16, ['DIE'])),
+              N('vrm', -12, 8, box(-12, 8, { w: 4, d: 4, h: 6, c: 'orange' }) + topText(-12, 8, 6, ['POWER'])),
+              N('cooler', 12, 8, box(12, 8, { w: 4, d: 4, h: 6, c: 'blue' }) + topText(12, 8, 6, ['TEMP'])),
+            ],
+            flows: [{ route: ['vrm', 'die'], kind: 'write', rate: 1 }, { route: ['cooler', 'die'], kind: 'msg', rate: 0.8 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
