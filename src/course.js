@@ -3310,7 +3310,132 @@ const frameDebug = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug];
+// ==========================================================================
+// CHAPTER 52 — Clocking
+// ==========================================================================
+const clocking = {
+  id: 'clocking',
+  title: 'Clocking',
+  blurb: 'Clock domains, PLLs and the timing that governs everything.',
+  lessons: [
+    {
+      id: 'clock-domains',
+      title: 'Clock domains',
+      summary: 'Core, memory and shader clocks run independently.',
+      steps: [
+        {
+          short: 'Domains',
+          title: 'Different clocks, one card',
+          body: `A GPU has several <b>clock domains</b>: the core/SM clock, the memory (VRAM) clock,
+                and fixed-function blocks. They scale independently with load — which is why memory
+                and core clocks overclock separately and report separately.`,
+          code: [
+            { t: 'nvidia-smi -q -d CLOCK', hw: 'die' },
+            { t: '// core vs memory clocks', hw: 'vram' },
+          ],
+          goals: [{ text: 'Independent clock domains', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', -12, 0, gpu(-12, 0, { c: 'green' }) + topText(-12, 0, 16, ['CORE'])),
+              N('vram', 12, 0, vram(12, 0, { c: 'violet' })),
+            ],
+            flows: [{ route: ['die', 'vram'], kind: 'msg', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'pll',
+      title: 'PLLs',
+      summary: 'Multiply a reference clock up to GHz.',
+      steps: [
+        {
+          short: 'PLL',
+          title: 'Phase-locked loops',
+          body: `A <b>PLL</b> multiplies a low-frequency crystal reference up to the multi-GHz clocks
+                the die needs, and can adjust frequency in fine steps. <b>GPU Boost</b> drives the PLL
+                to change clocks every few milliseconds as power and temperature allow.`,
+          code: [
+            { t: '// 100 MHz ref * 21 = 2.1 GHz', hw: 'die' },
+            { t: 'PLL adjusts under GPU Boost', hw: 'vrm' },
+          ],
+          goals: [{ text: 'PLL multiplies the reference', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vrm', -12, 0, box(-12, 0, { w: 5, d: 5, h: 5, c: 'orange' }) + topText(-12, 0, 5, ['PLL'])),
+              N('die', 12, 0, gpu(12, 0, { c: 'green' }) + topText(12, 0, 16, ['DIE'])),
+            ],
+            flows: [{ route: ['vrm', 'die'], kind: 'write', rate: 1.1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 53 — PCB design
+// ==========================================================================
+const pcbDesign = {
+  id: 'pcb-design',
+  title: 'PCB Design',
+  blurb: 'Controlled impedance, vias and routing high-speed traces.',
+  lessons: [
+    {
+      id: 'impedance',
+      title: 'Controlled impedance',
+      summary: 'Match trace geometry to the target ohms.',
+      steps: [
+        {
+          short: 'Impedance',
+          title: 'Why 50 ohms matters',
+          body: `High-speed traces (PCIe, GDDR) need a <b>controlled impedance</b> (~50 Ω single-ended,
+                85–100 Ω differential) set by trace width, spacing and the dielectric. Mismatch causes
+                reflections that corrupt signals — so PCB houses tune geometry precisely.`,
+          code: [
+            { t: '// 50 ohm single-ended trace', hw: 'pcb' },
+            { t: '// 85 ohm differential pair', hw: 'pcie' },
+          ],
+          goals: [{ text: 'Geometry sets impedance', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('pcb', 0, 0, board(0, 0, { w: 22, d: 12 }) + topText(0, 0, 3, ['IMPEDANCE'])),
+              N('pcie', 0, 12, box(0, 12, { w: 12, d: 4, h: 2, c: 'yellow' })),
+            ],
+            flows: [{ route: ['pcie', 'pcb'], kind: 'msg', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'vias',
+      title: 'Vias',
+      summary: 'Vertical connections between copper layers.',
+      steps: [
+        {
+          short: 'Vias',
+          title: 'Through, blind and buried',
+          body: `A <b>via</b> is a plated hole connecting layers. <b>Through</b> vias span the board,
+                <b>blind/buried</b> connect only some layers to save space. Vias add capacitance and
+                inductance, so high-speed routing minimises and staggers them.`,
+          code: [
+            { t: '// via: layer 1 <-> layer 8', hw: 'pcb' },
+            { t: '// keep stubs short for SI', hw: 'pcie' },
+          ],
+          goals: [{ text: 'Vias connect layers', step: 0 }],
+          scene: () => {
+            const nodes = [];
+            for (let i = 0; i < 5; i++) nodes.push(N('pcb', 0, 0, box(0, 0, { w: 16, d: 10, h: 0.8, z: i * 2.4, c: i % 2 ? 'blue' : 'green' })));
+            for (let i = 0; i < 4; i++) nodes.push(N('pcie', -6 + i * 4, 0, cylinder(-6 + i * 4, 0, { r: 0.6, h: 12, c: 'gold' })));
+            return { nodes, flows: [] };
+          },
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a

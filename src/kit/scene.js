@@ -47,6 +47,13 @@ export function createScene(container, opts = {}) {
   ground.receiveShadow = true;
   scene.add(ground);
 
+  // subtle reference grid for depth perception
+  const grid = new THREE.GridHelper(120, 60, 0xc6bbac, 0xe6ddd0);
+  grid.position.y = -1.55;
+  grid.material.opacity = 0.35;
+  grid.material.transparent = true;
+  scene.add(grid);
+
   const root = new THREE.Group();
   scene.add(root);
   let exploded = false;
