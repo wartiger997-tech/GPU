@@ -17,7 +17,6 @@ const totalSteps = lessons.reduce((n, l) => n + l.lesson.steps.length, 0);
 // ---- state ----------------------------------------------------------------
 const state = { li: 0, si: 0 };
 const anim = { speed: 1, paused: false };
-if (matchMedia('(prefers-reduced-motion: reduce)').matches) anim.paused = true;
 let stopAnim = () => {};
 
 // ---- persistence ----------------------------------------------------------
@@ -35,9 +34,17 @@ function shellTemplate() {
         <img class="brand__logo" src="./favicon.svg" alt="" />
         <div class="brand__text">
           <h1 class="brand__title">GPU Development</h1>
-          <p class="brand__tag">an interactive course · v2</p>
+          <p class="brand__tag">an interactive course</p>
         </div>
       </header>
+
+      <div class="sidebar__tools">
+        <a class="kitlink" href="./kit.html">
+          <span class="kitlink__badge">3D</span>
+          <span class="kitlink__text">GPU Kit — build a card<small>step-by-step in 3D</small></span>
+          <span class="kitlink__go">→</span>
+        </a>
+      </div>
 
       <div class="sidebar__tools">
         <label class="search">

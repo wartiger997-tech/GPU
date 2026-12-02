@@ -73,10 +73,10 @@ export function animate(container, rendered, opts = {}) {
   const dots = [];
   const spawn = (tr) => {
     const c = document.createElementNS(NS, 'circle');
-    c.setAttribute('r', '4');
+    c.setAttribute('r', '5');
     c.setAttribute('fill', KIND_COLOR[tr.kind] || '#2b3a52');
     c.setAttribute('stroke', '#1d1b18');
-    c.setAttribute('stroke-width', '1');
+    c.setAttribute('stroke-width', '1.4');
     layer.appendChild(c);
     dots.push({ el: c, tr, t: 0 });
   };
@@ -101,11 +101,13 @@ export function animate(container, rendered, opts = {}) {
 
   const frame = (now) => {
     const raw = (now - last) / 1000; last = now;
-    const dt = state.paused ? 0 : raw * state.speed;
+    // clamp dt so a backgrounded tab or first frame can't flood the scene
+    const dt = state.paused ? 0 : Math.min(raw, 0.1) * state.speed;
     // spawn
     for (const tr of tracks) {
       tr._acc = (tr._acc || 0) + dt * tr.rate;
-      while (tr._acc >= 1) { tr._acc -= 1; spawn(tr); }
+      while (tr._acc >= 1 && dots.length < 400) { tr._acc -= 1; spawn(tr); }
+      if (tr._acc > 2) tr._acc = 0; // drop backlog if we hit the cap
     }
     // move
     for (let i = dots.length - 1; i >= 0; i--) {
