@@ -46,13 +46,18 @@ app.innerHTML = `
 const view = createScene(document.getElementById('canvas'), { onPick: (i) => { if (i != null && !onMap) go(i); } });
 
 function renderSteps() {
-  document.getElementById('steps').innerHTML = buildSteps
-    .map((s, i) => `
+  const doneParts = buildSteps.slice(0, onMap ? buildSteps.length : step + 1).reduce((a, s) => a + s.parts.length, 0);
+  const totalParts = buildSteps.reduce((a, s) => a + s.parts.length, 0);
+  document.getElementById('steps').innerHTML =
+    `<div class="kit__buildbar"><i style="width:${(doneParts / totalParts) * 100}%"></i></div>` +
+    buildSteps
+      .map((s, i) => `
       <button class="kit__step${i === step && !onMap ? ' is-active' : ''}${i < step || onMap ? ' is-done' : ''}" data-i="${i}">
         <span class="kit__step-n">${i + 1}</span>
         <span class="kit__step-label">${s.label}<small>${s.kicker}</small></span>
+        <span class="kit__step-parts">${s.parts.length}</span>
       </button>`)
-    .join('');
+      .join('');
 }
 
 function checksHtml(checks) {

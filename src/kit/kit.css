@@ -68,6 +68,10 @@ code { font-family: ui-monospace, Menlo, monospace; }
 .kit__step.is-done .kit__step-n { border-color: var(--accent); color: var(--accent); }
 .kit__step-label { font-size: 14px; font-weight: 600; }
 .kit__step-label small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
+.kit__step-parts { margin-left: auto; font-size: 10.5px; color: var(--muted); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; }
+.kit__step.is-active .kit__step-parts { color: var(--accent); border-color: var(--accent); }
+.kit__buildbar { height: 5px; background: var(--line); border-radius: 999px; overflow: hidden; margin: 2px 4px 8px; }
+.kit__buildbar > i { display: block; height: 100%; background: var(--accent); transition: width .3s ease; }
 
 /* stage + canvas */
 .kit__stage { position: relative; min-width: 0; background: var(--paper); }

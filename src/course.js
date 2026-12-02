@@ -3184,7 +3184,133 @@ const upscaling = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling];
+// ==========================================================================
+// CHAPTER 50 — Memory ordering
+// ==========================================================================
+const memOrder = {
+  id: 'memory-order',
+  title: 'Memory Order',
+  blurb: 'Fences, acquire/release and why reordering bites.',
+  lessons: [
+    {
+      id: 'fences',
+      title: 'Memory fences',
+      summary: 'Stop the compiler and hardware reordering memory.',
+      steps: [
+        {
+          short: 'Fence',
+          title: 'Order matters across threads',
+          body: `Without a <b>fence</b>, the compiler and GPU may reorder loads/stores, so one thread
+                sees another’s writes out of order. <b>__threadfence()</b> (and acquire/release
+                semantics) enforce a happens-before relationship — essential for lock-free code.`,
+          code: [
+            { t: 'buf = data; __threadfence();', hw: 'sm' },
+            { t: 'ready = 1;  // visible after fence', hw: 'vram' },
+          ],
+          goals: [{ text: 'Fence enforces order', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('sm', -12, 0, sm(-12, 0, { w: 6, d: 6, h: 8 })),
+              N('vram', 12, 0, vram(12, 0, { c: 'violet' })),
+            ],
+            flows: [{ route: ['sm', 'vram'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'acquire-release',
+      title: 'Acquire & release',
+      summary: 'Pair a release store with an acquire load.',
+      steps: [
+        {
+          short: 'Acq/Rel',
+          title: 'A one-way synchronisation',
+          body: `<b>Release</b> on a store and <b>acquire</b> on the matching load create a synchronises-
+                with edge: everything before the release is visible after the acquire. It is the
+                cheapest correct primitive for producer/consumer queues on the GPU.`,
+          code: [
+            { t: 'producer: buf=v; rel_store(flag);', hw: 'sm' },
+            { t: 'consumer: acq_load(flag); use(buf)', hw: 'vram' },
+          ],
+          goals: [{ text: 'Release ↔ acquire pairs', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('sm', -12, 0, box(-12, 0, { w: 5, d: 5, h: 6, c: 'green' }) + topText(-12, 0, 6, ['PROD'])),
+              N('vram', 12, 0, box(12, 0, { w: 5, d: 5, h: 6, c: 'blue' }) + topText(12, 0, 6, ['CONS'])),
+            ],
+            flows: [{ route: ['sm', 'vram'], kind: 'msg', rate: 1.1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 51 — Frame debugging
+// ==========================================================================
+const frameDebug = {
+  id: 'frame-debug',
+  title: 'Frame Debug',
+  blurb: 'Capture a frame and inspect every draw call.',
+  lessons: [
+    {
+      id: 'capture',
+      title: 'Frame capture',
+      summary: 'PIX, RenderDoc and Nsight trace one frame.',
+      steps: [
+        {
+          short: 'Capture',
+          title: 'Freeze the frame',
+          body: `Tools like <b>RenderDoc</b>, <b>PIX</b> and <b>Nsight Graphics</b> capture a single frame
+                and list every draw, its resources, shaders and GPU timings. You step through the
+                frame event by event to find the expensive or wrong draw.`,
+          code: [
+            { t: '// capture frame N', hw: 'die' },
+            { t: 'inspect draw calls + timings', hw: 'sm' },
+          ],
+          goals: [{ text: 'Inspect every draw', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'blue', w: 12, d: 10 }) + topText(0, 0, 16, ['FRAME'])),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['sm', 'die'], kind: 'msg', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'gpu-markers',
+      title: 'GPU markers',
+      summary: 'Label passes to read the timeline.',
+      steps: [
+        {
+          short: 'Markers',
+          title: 'Name your passes',
+          body: `Wrap passes in <b>GPU markers</b> (e.g. timestamp queries) so the profiler shows named
+                spans — “shadow”, “gbuffer”, “post” — instead of anonymous blocks. It turns a
+                timeline of noise into a readable per-pass breakdown.`,
+          code: [
+            { t: 'marker("shadow"); ... pass', hw: 'sm' },
+            { t: 'marker("gbuffer"); ... pass', hw: 'vram' },
+          ],
+          goals: [{ text: 'Name passes in the timeline', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('sm', -12, 0, box(-12, 0, { w: 5, d: 5, h: 5, c: 'green' }) + topText(-12, 0, 5, ['SHADOW'])),
+              N('vram', 12, 0, box(12, 0, { w: 5, d: 5, h: 5, c: 'orange' }) + topText(12, 0, 5, ['GBUFFER'])),
+            ],
+            flows: [{ route: ['sm', 'vram'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
