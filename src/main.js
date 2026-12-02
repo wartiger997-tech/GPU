@@ -123,9 +123,12 @@ function buildShell() {
 const closeSidebar = () => app.classList.remove('nav-open');
 
 // collapsed chapter ids (accordion state), persisted.
-// Default: ALL sections collapsed (per design). A stored value overrides.
+// Default: all sections collapsed EXCEPT the one holding the current lesson,
+// so the sidebar always shows a populated, clearly-implemented list.
 const allChapterIds = course.map((c) => c.id);
-const collapsed = new Set(store.get('collapsed', allChapterIds));
+const activeChapterId = lessons[state.li].chapter.id;
+const defaultCollapsed = allChapterIds.filter((id) => id !== activeChapterId);
+const collapsed = new Set(store.get('collapsed', defaultCollapsed));
 
 // ---- navigation -----------------------------------------------------------
 function renderNav(q) {
