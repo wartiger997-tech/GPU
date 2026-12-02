@@ -1098,8 +1098,8 @@ const optimization = {
                 register directly — perfect for reductions without shared memory or __syncthreads(),
                 cutting latency and register pressure.`,
           code: [
-            { t: 'for (int o=16;o;o>>=1)', hw: 'sm' },
-            { t: '  v += __shfl_down_sync(0xffffffff, v, o);', hw: 'die' },
+            { t: 'for (int o=16;o;o>>=1)', hw: 't0' },
+            { t: '  v += __shfl_down_sync(0xffffffff, v, o);', hw: 't1' },
           ],
           goals: [{ text: 'Shuffle avoids shared memory', step: 0 }],
           scene: () => {
