@@ -2682,7 +2682,133 @@ const bandwidth = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth];
+// ==========================================================================
+// CHAPTER 42 — Textures & samplers
+// ==========================================================================
+const textures = {
+  id: 'textures',
+  title: 'Textures',
+  blurb: 'Filtering, mipmaps and the texture units that feed shaders.',
+  lessons: [
+    {
+      id: 'filtering',
+      title: 'Filtering',
+      summary: 'Nearest, bilinear, trilinear and anisotropic.',
+      steps: [
+        {
+          short: 'Filter',
+          title: 'From blocky to smooth',
+          body: `<b>Nearest</b> picks one texel (blocky); <b>bilinear</b> blends 2×2; <b>trilinear</b> also
+                blends between mip levels; <b>anisotropic</b> sharpens at grazing angles. Dedicated
+                <b>texture units</b> do this in hardware, freeing the SMs.`,
+          code: [
+            { t: 'c = texture(tex, uv);  // filtered', hw: 'tex' },
+            { t: '// texture unit does the work', hw: 'sm' },
+          ],
+          goals: [{ text: 'Texture units filter for free', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('tex', -12, 0, vram(-12, 0, { c: 'violet' })),
+              N('sm', 12, 0, sm(12, 0, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['tex', 'sm'], kind: 'write', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'mipmaps',
+      title: 'Mipmaps',
+      summary: 'Pre-filtered pyramids kill shimmer and boost cache.',
+      steps: [
+        {
+          short: 'Mips',
+          title: 'A pyramid of smaller copies',
+          body: `A <b>mipmap</b> is a chain of half-resolution copies. The GPU picks the level matching
+                on-screen size, which removes shimmering (aliasing) and improves cache locality —
+                minified textures without mips look noisy and flicker.`,
+          code: [
+            { t: '// level chosen by screen-space size', hw: 'tex' },
+            { t: 'textureLod(tex, uv, lod)', hw: 'sm' },
+          ],
+          goals: [{ text: 'Mips remove shimmer', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('tex', 0, 0, box(0, 0, { w: 12, d: 10, h: 4, c: 'violet' }) + topText(0, 0, 4, ['MIP PYRAMID'])),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['tex', 'sm'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 43 — Geometry
+// ==========================================================================
+const geometry = {
+  id: 'geometry',
+  title: 'Geometry',
+  blurb: 'Tessellation, vertex fetch and turning primitives into pixels.',
+  lessons: [
+    {
+      id: 'tessellation',
+      title: 'Tessellation',
+      summary: 'Subdivide a coarse mesh into a fine one on the GPU.',
+      steps: [
+        {
+          short: 'Tessellate',
+          title: 'Detail where the camera looks',
+          body: `The <b>tessellator</b> (fixed-function) subdivides patches into triangles; <b>hull</b> and
+                <b>domain</b> shaders decide how much and where. It adds geometric detail adaptively —
+                dense near the camera, sparse far away — without huge source meshes.`,
+          code: [
+            { t: 'hull: tessFactor = f(distance)', hw: 'sm' },
+            { t: 'domain: displace along normal', hw: 'die' },
+          ],
+          goals: [{ text: 'Adaptive detail by distance', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', -12, 0, box(-12, 0, { w: 5, d: 5, h: 5, c: 'blue' }) + topText(-12, 0, 5, ['PATCH'])),
+              N('sm', 12, 0, box(12, 0, { w: 8, d: 8, h: 4, c: 'green' }) + topText(12, 0, 4, ['TESSELLATED'])),
+            ],
+            flows: [{ route: ['die', 'sm'], kind: 'write', rate: 1.1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'vertex-fetch',
+      title: 'Vertex fetch',
+      summary: 'Pull vertex attributes from buffers each draw.',
+      steps: [
+        {
+          short: 'Attribs',
+          title: 'Feeding the vertex stage',
+          body: `Before shading, the input assembler <b>fetches</b> vertex attributes (position, normal,
+                uv) from buffers described by a vertex layout. Good layout (interleaved, aligned)
+                keeps the fetch path fed and avoids cache misses.`,
+          code: [
+            { t: 'layout: pos(3f) normal(3f) uv(2f)', hw: 'vram' },
+            { t: 'vs reads attributes', hw: 'sm' },
+          ],
+          goals: [{ text: 'Interleave + align attributes', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', -12, 0, vram(-12, 0, { c: 'orange' })),
+              N('sm', 12, 0, sm(12, 0, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['vram', 'sm'], kind: 'write', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
