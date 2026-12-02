@@ -1544,7 +1544,136 @@ const emerging = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging];
+// ==========================================================================
+// CHAPTER 24 — Portable APIs
+// ==========================================================================
+const portable = {
+  id: 'portable',
+  title: 'Portable APIs',
+  blurb: 'OpenCL, SYCL and WebGPU — one kernel, many vendors.',
+  lessons: [
+    {
+      id: 'opencl',
+      title: 'OpenCL',
+      summary: 'The vendor-neutral compute standard.',
+      steps: [
+        {
+          short: 'OpenCL',
+          title: 'Write once, run on any GPU',
+          body: `<b>OpenCL</b> is an open standard for heterogeneous compute: the same C-like kernel
+                runs on NVIDIA, AMD, Intel or even a CPU. It exposes the same ideas as CUDA —
+                work-items (threads), work-groups (blocks), and memory spaces — under neutral names.`,
+          code: [
+            { t: '__kernel void add(__global float* c)', hw: 'die' },
+            { t: '  { c[i] = a[i] + b[i]; }', hw: 'sm' },
+          ],
+          goals: [{ text: 'Neutral: any vendor GPU', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'green', w: 12, d: 10 }) + topText(0, 0, 16, ['OPENCL'])),
+              N('sm', -12, 10, sm(-12, 10, { w: 5, d: 5, h: 6 })),
+              N('vram', 12, 10, vram(12, 10, { c: 'blue' })),
+            ],
+            flows: [{ route: ['vram', 'sm'], kind: 'write', rate: 1 }, { route: ['sm', 'die'], kind: 'msg', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'webgpu',
+      title: 'WebGPU',
+      summary: 'GPU compute and graphics in the browser.',
+      steps: [
+        {
+          short: 'WebGPU',
+          title: 'The GPU, from JavaScript',
+          body: `<b>WebGPU</b> brings modern GPU access to the browser with compute and render
+                pipelines in WGSL. It is the web cousin of Vulkan — the same hardware you have been
+                studying, programmable from a web page, and the tech behind this very course's 3D kit.`,
+          code: [
+            { t: '// WGSL compute shader', hw: 'die' },
+            { t: '@compute @workgroup_size(64)', hw: 'sm' },
+          ],
+          goals: [{ text: 'GPU from the browser', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'blue', w: 12, d: 10 }) + topText(0, 0, 16, ['WEBGPU'])),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['sm', 'die'], kind: 'msg', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 25 — Observability
+// ==========================================================================
+const observability = {
+  id: 'observability',
+  title: 'Observability',
+  blurb: 'DCGM, utilization and the metrics that reveal a struggling GPU.',
+  lessons: [
+    {
+      id: 'dcgm',
+      title: 'DCGM & metrics',
+      summary: 'Monitor utilization, memory, temp and power in real time.',
+      steps: [
+        {
+          short: 'DCGM',
+          title: 'The dashboard for your GPU',
+          body: `<b>DCGM</b> (Data Center GPU Manager) exports metrics — SM utilization, memory
+                bandwidth, temperature, power, ECC errors — to Prometheus/Grafana. Watch for
+                <b>low utilization + high memory</b> (memory-bound) or <b>thermal throttling</b>
+                (clock drops) to diagnose a slow card.`,
+          code: [
+            { t: 'dcgmi dmon -e 1001,1002,1004', hw: 'die' },
+            { t: 'nvidia-smi dmon   # quick view', hw: 'vram' },
+          ],
+          goals: [{ text: 'Utilization, temp, power, ECC', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'green' }) + topText(0, 0, 16, ['GPU'])),
+              N('vram', 12, 8, vram(12, 8, { c: 'orange' })),
+              N('sm', -12, 8, sm(-12, 8, { w: 5, d: 5, h: 6 })),
+            ],
+            flows: [{ route: ['sm', 'die'], kind: 'msg', rate: 1 }, { route: ['vram', 'die'], kind: 'write', rate: 0.9 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'throttle',
+      title: 'Throttling',
+      summary: 'Why a hot card quietly slows itself down.',
+      steps: [
+        {
+          short: 'Throttle',
+          title: 'Protecting itself',
+          body: `When the die nears its <b>thermal limit</b> (~83–90 °C) or power/voltage limit, the card
+                <span class="term">throttles</span> — cutting clocks to protect itself. nvidia-smi -q
+                -d PERFORMANCE lists the active throttle reasons; fixing cooling or power lifts them.`,
+          code: [
+            { t: 'nvidia-smi -q -d PERFORMANCE | grep -i throttle', hw: 'die' },
+            { t: '// SW Power Cap / HW Thermal Slowdown', hw: 'vrm' },
+          ],
+          goals: [{ text: 'Throttle reasons explain slow clocks', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'red' }) + topText(0, 0, 16, ['HOT'])),
+              N('vrm', -12, 10, box(-12, 10, { w: 4, d: 4, h: 6, c: 'orange' })),
+            ],
+            flows: [{ route: ['vrm', 'die'], kind: 'poison', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
