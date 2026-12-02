@@ -19,6 +19,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body { background: var(--paper); color: var(--ink); overflow: hidden; }
+body.night { --ink:#efe6d6; --ink-soft:#d8cfbf; --paper:#0f2443; --sheet:#12294a; --card:#16355e; --line:#24406b; --line-strong:#345680; --muted:#8d9cbd; --accent:#45c7b6; --accent-soft:#1b3a5c; color-scheme: dark; }
 h1, h2, h3, p { margin: 0; }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; cursor: pointer; }

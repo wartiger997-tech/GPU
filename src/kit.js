@@ -16,6 +16,7 @@ app.innerHTML = `
       </div>
       <div class="kit__top-actions">
         <span class="btn kit__count-badge" id="partCount">0 parts</span>
+        <button class="btn" id="nightBtn">☾ Night</button>
         <button class="btn" id="runBtn">▶ Run</button>
         <button class="btn" id="wireBtn">Wireframe</button>
         <button class="btn" id="spinBtn">Spin</button>
@@ -131,6 +132,12 @@ document.getElementById('next').onclick = () => {
 document.getElementById('resetBtn').onclick = () => view.resetView();
 document.getElementById('zoomInBtn').onclick = () => view.zoom(0.85);
 document.getElementById('zoomOutBtn').onclick = () => view.zoom(1.18);
+document.getElementById('nightBtn').onclick = (e) => {
+  const on = !document.body.classList.contains('night');
+  document.body.classList.toggle('night', on);
+  view.setNight(on);
+  e.currentTarget.textContent = on ? '☀ Day' : '☾ Night';
+};
 document.getElementById('viewBtn').onclick = () => view.topView();
 document.getElementById('explodeBtn').onclick = (e) => {
   const on = !view.isExploded();

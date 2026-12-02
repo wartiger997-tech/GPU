@@ -178,6 +178,10 @@ export function createScene(container, opts = {}) {
       dir.setLength(len);
       camera.position.copy(controls.target).add(dir);
     },
+    setNight(v) {
+      scene.background = new THREE.Color(v ? 0x0f2443 : 0xf4ebe0);
+      ground.material.color.set(v ? 0x0d1b33 : 0xe6ddd0);
+    },
     snapshot() { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/png'); },
     resetView() {
       camera.position.set(34, 30, 40);

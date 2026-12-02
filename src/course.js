@@ -3942,7 +3942,133 @@ const gpuPhysics = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign, apis, storage, virtualization, benchmarking, networking, containers, shaderCaches, gpuPhysics];
+// ==========================================================================
+// CHAPTER 62 — Volumetrics
+// ==========================================================================
+const volumetrics = {
+  id: 'volumetrics',
+  title: 'Volumetrics',
+  blurb: 'Ray marching through fog, smoke and participating media.',
+  lessons: [
+    {
+      id: 'ray-march',
+      title: 'Ray marching',
+      summary: 'Step along a ray, accumulate density.',
+      steps: [
+        {
+          short: 'March',
+          title: 'Walk the ray in steps',
+          body: `A volumetric effect <b>marches</b> a ray through the volume in fixed steps, sampling
+                density and accumulating colour/opacity. More steps = smoother but costlier; empty
+                space can be skipped with a coarse density grid to save work.`,
+          code: [
+            { t: 'for (t=0; t<len; t+=step)', hw: 'sm' },
+            { t: '  acc += density(p)*color;', hw: 'die' },
+          ],
+          goals: [{ text: 'Integrate along the ray', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', -12, 0, box(-12, 0, { w: 5, d: 5, h: 5, c: 'blue' }) + topText(-12, 0, 5, ['RAY'])),
+              N('sm', 12, 0, box(12, 0, { w: 8, d: 8, h: 8, c: 'violet' }) + topText(12, 0, 8, ['VOLUME'])),
+            ],
+            flows: [{ route: ['die', 'sm'], kind: 'msg', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'fog',
+      title: 'Fog & atmosphere',
+      summary: 'Cheap analytic fog for depth and mood.',
+      steps: [
+        {
+          short: 'Fog',
+          title: 'Depth cue for free',
+          body: `Analytic <b>fog</b> blends distant pixels toward a colour by an exponential of depth —
+                far cheaper than ray marching and a powerful depth cue. Atmospheric scattering adds
+                sun shafts and sky colour on top of the same idea.`,
+          code: [
+            { t: 'f = 1 - exp(-density*depth)', hw: 'sm' },
+            { t: 'color = mix(color, fog, f)', hw: 'die' },
+          ],
+          goals: [{ text: 'Exp fog by depth', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'green', w: 10, d: 8 }) + topText(0, 0, 16, ['FOG'])),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['sm', 'die'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 63 — Procedural
+// ==========================================================================
+const procedural = {
+  id: 'procedural',
+  title: 'Procedural',
+  blurb: 'Noise, SDFs and generating content on the GPU.',
+  lessons: [
+    {
+      id: 'noise',
+      title: 'Noise functions',
+      summary: 'Perlin, value and simplex noise for texture.',
+      steps: [
+        {
+          short: 'Noise',
+          title: 'Random, but smooth',
+          body: `A <b>noise</b> function returns smooth pseudo-random values, the basis of procedural
+                terrain, clouds and textures. Layers of noise at increasing frequency (octaves) build
+                rich detail — all computed per pixel in a fragment shader.`,
+          code: [
+            { t: 'n = fbm(uv * freq);  // octaves', hw: 'sm' },
+            { t: 'color = ramp(n)', hw: 'die' },
+          ],
+          goals: [{ text: 'Octaves of smooth noise', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('sm', -12, 0, sm(-12, 0, { w: 6, d: 6, h: 8 })),
+              N('die', 12, 0, gpu(12, 0, { c: 'green', w: 8, d: 8 }) + topText(12, 0, 16, ['SHADER'])),
+            ],
+            flows: [{ route: ['sm', 'die'], kind: 'write', rate: 1.1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'sdf',
+      title: 'Signed distance fields',
+      summary: 'Describe shapes by distance, ray-march them.',
+      steps: [
+        {
+          short: 'SDF',
+          title: 'A world made of maths',
+          body: `An <b>SDF</b> returns the distance from a point to a surface (negative inside). Ray
+                marching an SDF renders complex 3D shapes with simple maths — no meshes — and lets
+                you blend and repeat objects procedurally in the shader.`,
+          code: [
+            { t: 'd = sdSphere(p) - r;', hw: 'die' },
+            { t: 'march until |d| < eps', hw: 'sm' },
+          ],
+          goals: [{ text: 'Distance describes the shape', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'orange', w: 10, d: 10 }) + topText(0, 0, 16, ['SDF'])),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['sm', 'die'], kind: 'msg', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign, apis, storage, virtualization, benchmarking, networking, containers, shaderCaches, gpuPhysics, volumetrics, procedural];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
