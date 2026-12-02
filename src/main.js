@@ -46,16 +46,13 @@ function shellTemplate() {
         </a>
       </div>
 
-      <div class="sidebar__tools">
-        <label class="search">
-          <span class="sr-only">Search lessons</span>
-          <input id="search" type="search" placeholder="Search lessons" autocomplete="off" />
-          <span class="search__kbd" aria-hidden="true">/</span>
-        </label>
-      </div>
+      <label class="search">
+        <span class="sr-only">Search lessons</span>
+        <input id="search" type="search" placeholder="Search lessons" autocomplete="off" />
+        <span class="search__kbd" aria-hidden="true">/</span>
+      </label>
 
-      <h2 class="sidebar__section-title">Course Contents</h2>
-      <nav class="sidebar__nav" id="nav" aria-label="Course contents"></nav>
+      <nav class="course" id="nav" aria-label="Course contents"></nav>
 
       <footer class="sidebar__foot">
         <div class="sidebar__progress">
@@ -75,7 +72,9 @@ function shellTemplate() {
         <button class="iconbtn" id="practiceBtn">Practice</button>
         <button class="iconbtn" id="resBtn">Resources</button>
       </header>
-      <main class="stage" id="stage"><div class="wrap" id="content"></div></main>
+      <div class="stage-wrap">
+        <div class="scroll"><div class="wrap" id="content"></div></div>
+      </div>
     </div>
 
     <div class="scrim" id="scrim" hidden></div>`;
