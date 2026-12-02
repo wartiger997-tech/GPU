@@ -659,7 +659,136 @@ const boardInDepth = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth];
+// ==========================================================================
+// CHAPTER 10 — Debugging & profiling
+// ==========================================================================
+const debugging = {
+  id: 'debugging',
+  title: 'Debugging',
+  blurb: 'Sanitisers, Nsight and the roofline — find and fix the bottleneck.',
+  lessons: [
+    {
+      id: 'sanitizer',
+      title: 'compute-sanitizer',
+      summary: 'Catch out-of-bounds and race conditions before they bite.',
+      steps: [
+        {
+          short: 'Sanitiser',
+          title: 'Memory errors, caught',
+          body: `The <span class="term">compute-sanitizer</span> tool instruments your kernel to catch
+                out-of-bounds reads/writes, misaligned access and data races — the GPU equivalent of
+                AddressSanitizer. Run it whenever a kernel reads garbage or crashes.`,
+          code: [
+            { t: 'compute-sanitizer --tool memcheck ./app', hw: 'die' },
+            { t: '// reports the exact thread + address', hw: 'sm' },
+          ],
+          goals: [{ text: 'memcheck finds OOB + races', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'green' }) + topText(0, 0, 16, ['KERNEL'])),
+              N('sm', 12, 0, sm(12, 0, { w: 6, d: 6, h: 8 })),
+              N('vram', -12, 0, vram(-12, 0, { c: 'red' })),
+            ],
+            flows: [{ route: ['sm', 'vram'], kind: 'poison', rate: 1 }, { route: ['vram', 'die'], kind: 'msg', rate: 0.8 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'roofline',
+      title: 'The roofline',
+      summary: 'Are you compute-bound or memory-bound?',
+      steps: [
+        {
+          short: 'Roofline',
+          title: 'Two ceilings: FLOPs and bandwidth',
+          body: `The <span class="term">roofline</span> plots achievable FLOP/s against arithmetic intensity
+                (FLOPs per byte). Below the knee you are <b>memory-bound</b> (add cache/tiling); above it
+                you are <b>compute-bound</b> (use faster math or lower precision). Nsight reports where you sit.`,
+          code: [
+            { t: '// intensity = FLOPs / bytes', hw: 'die' },
+            { t: 'ncu --set full ./app   # Nsight Compute', hw: 'sm' },
+          ],
+          goals: [{ text: 'Find the memory vs compute ceiling', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', -10, 0, gpu(-10, 0, { c: 'green' }) + topText(-10, 0, 16, ['COMPUTE'])),
+              N('vram', 10, 0, vram(10, 0, { c: 'blue' })),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['vram', 'sm'], kind: 'write', rate: 1.2 }, { route: ['sm', 'die'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 11 — Memory deep dive
+// ==========================================================================
+const memoryDeep = {
+  id: 'memory-deep',
+  title: 'Memory Deep Dive',
+  blurb: 'Caches, pinned and unified memory — moving data efficiently.',
+  lessons: [
+    {
+      id: 'caches',
+      title: 'L1 & L2 caches',
+      summary: 'Two automatic caches sit between SMs and HBM.',
+      steps: [
+        {
+          short: 'Caches',
+          title: 'Reuse without moving data yourself',
+          body: `Each SM has an <b>L1</b> cache; all SMs share an <b>L2</b>. Repeated reads of the same
+                address hit cache instead of HBM, so cache-friendly access is “free” reuse. Unlike
+                shared memory, caches are managed by hardware, not by you.`,
+          code: [
+            { t: 'g[i] = a[x];   // a[x] cached in L1/L2', hw: 'l2' },
+            { t: 'g[i+1] = a[x]; // L1 hit, no HBM', hw: 's1' },
+          ],
+          goals: [{ text: 'L1 per SM, L2 shared', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('hbm', 0, 14, vram(0, 14, { c: 'violet', h: 24 })),
+              N('l2', 0, 0, box(0, 0, { w: 10, d: 8, h: 6, c: 'orange' }) + topText(0, 0, 6, ['L2'])),
+              N('s1', 0, -12, box(0, -12, { w: 8, d: 6, h: 5, c: 'yellow' }) + topText(0, -12, 5, ['L1'])),
+            ],
+            flows: [{ route: ['hbm', 'l2'], kind: 'write', rate: 0.8 }, { route: ['l2', 's1'], kind: 'write', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'pinned',
+      title: 'Pinned & unified',
+      summary: 'Page-locked host memory and a single address space.',
+      steps: [
+        {
+          short: 'Pinned',
+          title: 'Faster transfers, simpler code',
+          body: `<b>Pinned</b> (page-locked) host memory enables the fastest DMA transfers and true
+                async overlap. <b>Unified</b> memory gives host and device one address space, so you
+                can use ordinary pointers — the driver migrates pages on demand (with a cost on first touch).`,
+          code: [
+            { t: 'cudaMallocHost(&h, n);   // pinned', hw: 'pcie' },
+            { t: 'cudaMallocManaged(&u, n);// unified', hw: 'die' },
+          ],
+          goals: [{ text: 'Pinned = fast DMA; unified = simple', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('pcie', 0, 0, box(0, 0, { w: 10, d: 6, h: 4, c: 'yellow' }) + topText(0, 0, 4, ['PINNED'])),
+              N('die', 0, 12, gpu(0, 12, { c: 'green', w: 10, d: 6, h: 8 }) + topText(0, 12, 8, ['UNIFIED'])),
+            ],
+            flows: [{ route: ['pcie', 'die'], kind: 'msg', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
