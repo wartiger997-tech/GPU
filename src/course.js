@@ -2051,7 +2051,133 @@ const serving = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving];
+// ==========================================================================
+// CHAPTER 32 — Quantization
+// ==========================================================================
+const quantization = {
+  id: 'quantization',
+  title: 'Quantization',
+  blurb: 'Store and compute in fewer bits to shrink models and speed them up.',
+  lessons: [
+    {
+      id: 'int8',
+      title: 'INT8 inference',
+      summary: '8-bit weights/activations with per-tensor scales.',
+      steps: [
+        {
+          short: 'INT8',
+          title: 'A quarter of the memory',
+          body: `Quantizing weights and activations to <b>INT8</b> cuts memory 4× vs FP32 and uses
+                fast integer tensor cores. A per-tensor <b>scale</b> maps the float range to [-127,127];
+                accuracy holds if you calibrate the scale on representative data.`,
+          code: [
+            { t: 'q = round(x / scale);  // int8', hw: 'vram' },
+            { t: 'dp4a / imma on tensor cores', hw: 'tc' },
+          ],
+          goals: [{ text: '4× smaller, integer math', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', -12, 0, vram(-12, 0, { c: 'violet' })),
+              N('tc', 12, 0, gpu(12, 0, { c: 'green' }) + topText(12, 0, 16, ['IMMA'])),
+            ],
+            flows: [{ route: ['vram', 'tc'], kind: 'write', rate: 1.3 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'fp8',
+      title: 'FP8 training',
+      summary: '8-bit floats with wide range for gradients.',
+      steps: [
+        {
+          short: 'FP8',
+          title: 'Range where it matters',
+          body: `FP8 (E4M3/E5M2) keeps a floating exponent, so it handles the wide dynamic range of
+                gradients better than INT8. Hopper+ tensor cores run FP8 at ~2× FP16, making FP8 the
+                default for large-model training on modern hardware.`,
+          code: [
+            { t: 'x_fp8 = to_fp8(x);  // E4M3', hw: 'vram' },
+            { t: 'mma_fp8 on Hopper tensor cores', hw: 'tc' },
+          ],
+          goals: [{ text: 'FP8 ≈ 2× FP16 on Hopper', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('tc', 0, 0, gpu(0, 0, { c: 'orange', w: 12, d: 10 }) + topText(0, 0, 16, ['FP8 TC'])),
+              N('vram', 0, 12, vram(0, 12, { c: 'blue' })),
+            ],
+            flows: [{ route: ['vram', 'tc'], kind: 'write', rate: 1.4 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 33 — Memory pools
+// ==========================================================================
+const pools = {
+  id: 'pools',
+  title: 'Memory Pools',
+  blurb: 'Reuse allocations and avoid the cudaMalloc bottleneck.',
+  lessons: [
+    {
+      id: 'pool',
+      title: 'Memory pools',
+      summary: 'Allocate once, reuse forever.',
+      steps: [
+        {
+          short: 'Pool',
+          title: 'Stop calling cudaMalloc',
+          body: `cudaMalloc/cudaFree synchronise the device and are slow. A <b>memory pool</b> grabs a
+                big block once and hands out sub-allocations, so per-iteration allocation is nearly
+                free — critical in tight loops and inference servers.`,
+          code: [
+            { t: 'cudaMallocAsync(&p, n, stream);', hw: 'vram' },
+            { t: '// reuse p across iterations', hw: 'die' },
+          ],
+          goals: [{ text: 'Allocate once, reuse', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', 0, 0, vram(0, 0, { c: 'violet', h: 28 })),
+              N('die', 0, 12, gpu(0, 12, { c: 'green' }) + topText(0, 12, 16, ['KERNEL'])),
+            ],
+            flows: [{ route: ['vram', 'die'], kind: 'write', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'fragmentation',
+      title: 'Fragmentation',
+      summary: 'Why “free” memory can still fail to allocate.',
+      steps: [
+        {
+          short: 'Fragmentation',
+          title: 'Free but not contiguous',
+          body: `Even with free bytes, VRAM can be <span class="term">fragmented</span> so no single
+                block is large enough. Pools and stream-ordered allocation reduce fragmentation;
+                reserving a big arena up front avoids the problem entirely.`,
+          code: [
+            { t: '// free total > request, but no block', hw: 'vram' },
+            { t: 'pool avoids fragmentation', hw: 'die' },
+          ],
+          goals: [{ text: 'Free ≠ allocatable', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', 0, 0, box(0, 0, { w: 14, d: 8, h: 6, c: 'red' }) + topText(0, 0, 6, ['FRAGMENTED'])),
+              N('die', 12, 10, gpu(12, 10, { c: 'green' })),
+            ],
+            flows: [{ route: ['die', 'vram'], kind: 'poison', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
