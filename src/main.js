@@ -1,7 +1,7 @@
 // main.js — application shell + controller.
 // Sections: state · persistence · shell · navigation · rendering · overlays · boot
 import './style.css';
-import { course, resources } from './course.js';
+import { course, resources, practice } from './course.js';
 import {
   renderScene, animate, connectHighlight, clearHighlight, KIND_COLOR, KIND_LABEL,
 } from './render.js';
@@ -64,6 +64,7 @@ function shellTemplate() {
         <span class="chip" id="crumb">Foundations</span>
         <span class="topbar__spacer"></span>
         <button class="iconbtn" id="themeBtn" title="Toggle theme">◐ Theme</button>
+        <button class="iconbtn" id="practiceBtn">Practice</button>
         <button class="iconbtn" id="resBtn">Resources</button>
       </header>
       <main class="stage" id="stage"><div class="wrap" id="content"></div></main>
@@ -96,6 +97,7 @@ function buildShell() {
     store.set('theme', d.dataset.theme);
   };
   $('#resBtn').onclick = showResources;
+  $('#practiceBtn').onclick = showPractice;
 
   // mobile drawer
   $('#menuBtn').onclick = () => app.classList.toggle('nav-open');
@@ -141,6 +143,25 @@ function legendHtml(flows) {
     `<span><i style="background:${KIND_COLOR[k] || '#2b3a52'}"></i>${KIND_LABEL[k] || k}</span>`).join('')}</div>`;
 }
 
+// Code listing where each line is tagged with the hardware part that runs it.
+// Hovering a line highlights the matching node in the diagram above.
+function codeHtml(code) {
+  if (!code || !code.length) return '';
+  const rows = code.map((ln, i) => {
+    const badge = ln.hw
+      ? `<span class="code__hw" data-hw="${ln.hw}">${ln.hw}</span>`
+      : '<span class="code__hw code__hw--none"></span>';
+    return `<div class="code__line${ln.hw ? ' is-mapped' : ''}" data-hw="${ln.hw || ''}">`
+      + `<span class="code__no">${i + 1}</span>`
+      + `<code>${escapeHtml(ln.t)}</code>${badge}</div>`;
+  }).join('');
+  return `<div class="codecard"><div class="codecard__head">Code → hardware</div><div class="code">${rows}</div></div>`;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 function render() {
   stopAnim();
   renderNav($('#search').value);
@@ -161,6 +182,7 @@ function render() {
 
     <figure class="diagram" id="diagram" title="Double-click for fullscreen">${rendered.svg}</figure>
     ${legendHtml(scene.flows)}
+    ${codeHtml(step.code)}
 
     <section class="step">
       <h3 class="step__title">${step.title}</h3>
@@ -191,6 +213,14 @@ function render() {
   svg.addEventListener('mouseover', (e) => { const g = e.target.closest('.node'); if (g) connectHighlight(svg, g.dataset.id, scene.flows || []); });
   svg.addEventListener('mouseleave', () => clearHighlight(svg));
 
+  // code → hardware hover linking
+  if (step.code) {
+    $('#content').querySelectorAll('.code__line.is-mapped').forEach((line) => {
+      line.addEventListener('mouseenter', () => connectHighlight(svg, line.dataset.hw, scene.flows || []));
+      line.addEventListener('mouseleave', () => clearHighlight(svg));
+    });
+  }
+
   const go = (dl, ds) => {
     if (dl < 0) return;
     if (dl >= lessons.length) return showFinish();
@@ -213,6 +243,39 @@ function render() {
 }
 
 // ---- overlays -------------------------------------------------------------
+function showPractice() {
+  stopAnim(); closeSidebar();
+  $('#crumb').textContent = 'Practice';
+  $('#content').innerHTML = `
+    <article class="lesson-head">
+      <p class="chapter-tag">Hands-on</p>
+      <h2 class="lesson-head__title">Practice</h2>
+      <p class="lesson-head__sum">Read the task, reason about the hardware, then reveal a reference solution.</p>
+    </article>
+    <div class="practice">
+      ${practice.map((p, i) => `
+        <section class="exercise" data-i="${i}">
+          <div class="exercise__top">
+            <span class="exercise__topic">${p.topic}</span>
+            <span class="exercise__hw">runs on: ${p.hw}</span>
+          </div>
+          <h3 class="exercise__title">${p.title}</h3>
+          <p class="exercise__prompt">${p.prompt}</p>
+          <pre class="snippet"><code>${escapeHtml(p.starter)}</code></pre>
+          <p class="exercise__hint">Hint: ${p.hint}</p>
+          <button class="navbtn" data-reveal="${i}">Reveal solution</button>
+          <pre class="snippet snippet--solution" data-sol="${i}" hidden><code>${escapeHtml(p.solution)}</code></pre>
+        </section>`).join('')}
+    </div>`;
+  $('#content').querySelectorAll('[data-reveal]').forEach((b) => {
+    b.onclick = () => {
+      const sol = $(`[data-sol="${b.dataset.reveal}"]`);
+      sol.hidden = !sol.hidden;
+      b.textContent = sol.hidden ? 'Reveal solution' : 'Hide solution';
+    };
+  });
+}
+
 function showResources() {
   stopAnim(); closeSidebar();
   $('#crumb').textContent = 'Resources';

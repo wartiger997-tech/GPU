@@ -192,6 +192,52 @@ h1, h2, h3, p { margin: 0; }
 .navbtn:disabled { opacity: .4; cursor: default; }
 .navbtn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 
+/* ---- code → hardware mapping ------------------------------------------- */
+.codecard {
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--sheet); overflow: hidden; margin: 12px 0 6px;
+}
+.codecard__head {
+  font-size: 11px; text-transform: uppercase; letter-spacing: .08em;
+  color: var(--muted); font-weight: 700; padding: 8px 14px;
+  border-bottom: 1px solid var(--line); background: var(--card);
+}
+.code { padding: 8px 0; overflow-x: auto; }
+.code__line {
+  display: grid; grid-template-columns: 34px 1fr auto; align-items: center;
+  gap: 10px; padding: 3px 14px; font-family: ui-monospace, Menlo, monospace;
+  font-size: 12.5px; border-left: 3px solid transparent;
+}
+.code__line.is-mapped { cursor: pointer; }
+.code__line.is-mapped:hover { background: var(--accent-soft); border-left-color: var(--accent); }
+.code__no { color: var(--muted); text-align: right; user-select: none; font-size: 11px; }
+.code__line code { color: var(--ink-soft); white-space: pre; }
+.code__hw {
+  font-size: 10px; color: var(--accent); border: 1px solid var(--line-strong);
+  border-radius: 999px; padding: 1px 8px; background: var(--card); white-space: nowrap;
+}
+.code__hw--none { border-color: transparent; background: transparent; }
+
+/* ---- practice ----------------------------------------------------------- */
+.practice { display: grid; gap: 16px; margin-top: 8px; }
+.exercise {
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--card); padding: 18px 20px; box-shadow: var(--shadow);
+}
+.exercise__top { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.exercise__topic { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--accent); font-weight: 700; }
+.exercise__hw { font-size: 11px; color: var(--muted); }
+.exercise__title { font-size: 18px; margin-bottom: 6px; letter-spacing: -.01em; }
+.exercise__prompt { font-size: 14.5px; line-height: 1.55; color: var(--ink-soft); margin-bottom: 10px; }
+.exercise__hint { font-size: 12.5px; color: var(--muted); margin: 8px 0 12px; }
+.snippet {
+  background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: 12px 14px; overflow-x: auto; margin: 0 0 4px;
+  font-size: 12.5px; line-height: 1.5; color: var(--ink-soft);
+}
+.snippet code { font-family: ui-monospace, Menlo, monospace; white-space: pre; }
+.snippet--solution { border-color: var(--accent); }
+
 /* ---- resources ---------------------------------------------------------- */
 .resources { display: grid; gap: 10px; margin-top: 16px; }
 .resources a {

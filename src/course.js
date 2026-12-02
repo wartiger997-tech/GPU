@@ -85,7 +85,14 @@ const memory = {
           title: 'Four tiers of GPU memory',
           body: `From fastest to slowest: <b>registers</b> (per-thread), <b>shared / L1</b> (per-block),
                 <b>L2</b> (whole die), and <b>HBM / GDDR</b> (off-chip). Bandwidth drops and latency
-                rises as you go down.`,
+                rises as you go down. Hover a line to jump to the memory level it touches.`,
+          code: [
+            { t: '__global__ void scale(float* g, float k) {', hw: null },
+            { t: '  __shared__ float tile[256];   // shared / L1', hw: 's1' },
+            { t: '  float r = g[i] * k;          // register r', hw: 'reg' },
+            { t: '  tile[tid] = r;               // on-chip', hw: 's1' },
+            { t: '  g[i] = tile[tid];            // global / HBM', hw: 'hbm' },
+          ],
           goals: [
             { text: 'Registers: ~0 cycles', step: 0 },
             { text: 'HBM: hundreds of cycles', step: 1 },
@@ -127,7 +134,14 @@ const cuda = {
           title: 'Threads live in blocks, blocks live in a grid',
           body: `You launch a <span class="term">kernel</span> as a <b>grid</b> of <b>blocks</b>, each block
                 holding many <b>threads</b>. Blocks are the unit the scheduler hands to an SM, so a
-                block never spans two SMs.`,
+                block never spans two SMs. Hover a code line to see which hardware part runs it.`,
+          code: [
+            { t: '__global__ void add(int n, float* out) {', hw: null },
+            { t: '  int i = blockIdx.x * blockDim.x + threadIdx.x;', hw: 'grid' },
+            { t: '  if (i < n) out[i] = a[i] + b[i];', hw: 'blk0' },
+            { t: '}', hw: null },
+            { t: 'add<<<blocksPerGrid, threadsPerBlock>>>(n, out);', hw: 'grid' },
+          ],
           goals: [
             { text: 'Thread → Block → Grid', step: 0 },
             { text: 'One block runs on one SM', step: 1 },
@@ -151,7 +165,13 @@ const cuda = {
           title: 'Adjacent threads, adjacent memory',
           body: `A warp reads best when its 32 threads touch <b>contiguous</b> addresses — one memory
                 transaction. Scattered access is <span class="term">uncoalesced</span> and gets split
-                into many transactions.`,
+                into many transactions. Hover a thread to see the address it fetches.`,
+          code: [
+            { t: '// coalesced: threads read a[i], a[i+1], a[i+2]...', hw: 'm0' },
+            { t: '  out[i] = a[i];            // 1 transaction / warp', hw: 't0' },
+            { t: '// strided: threads read a[i], a[i+32]...', hw: 'm3' },
+            { t: '  out[i] = a[i * 32];       // 32 transactions', hw: 't1' },
+          ],
           goals: [{ text: 'Coalesced = 1 transaction', step: 0 }, { text: 'Strided = many', step: 1 }],
           scene: () => {
             const nodes = [];
@@ -159,6 +179,64 @@ const cuda = {
             for (let i = 0; i < 3; i++) nodes.push(N('t' + i, -12 + i * 4, -4, thread(-12 + i * 4, -4, { c: 'yellow' })));
             return { nodes, flows: [{ route: ['t0', 'm0'], kind: 'write', rate: 1.4 }, { route: ['t1', 'm1'], kind: 'write', rate: 1.4 }, { route: ['t2', 'm2'], kind: 'write', rate: 1.4 }] };
           },
+        },
+      ],
+    },
+    {
+      id: 'occupancy',
+      title: 'Occupancy',
+      summary: 'How many warps can hide memory latency on each SM.',
+      steps: [
+        {
+          short: 'Latency hiding',
+          title: 'More resident warps = less waiting',
+          body: `An SM keeps several warps “resident” and swaps to a ready one when another stalls on
+                memory. <span class="term">Occupancy</span> is the fraction of that capacity you use.
+                Too few registers or too much shared memory per block lowers it.`,
+          code: [
+            { t: '__global__ void k(float* o) {', hw: null },
+            { t: '  __shared__ float s[1024];   // big shared → fewer blocks', hw: 's1' },
+            { t: '  float acc = 0;              // registers limit warps', hw: 'reg' },
+            { t: '  for (int j=0;j<8;j++) acc += o[i+j];', hw: 'sm' },
+          ],
+          goals: [{ text: 'Registers & shared limit occupancy', step: 0 }],
+          scene: () => {
+            const nodes = [N('sm', 0, 0, sm(0, 0, { w: 12, d: 12, h: 10 }) + topText(0, 0, 10, ['SM', 'warps']))];
+            for (let w = 0; w < 6; w++) nodes.push(N('w' + w, -8 + w * 3.2, -10, thread(-8 + w * 3.2, -10, { c: w < 4 ? 'green' : 'blue' })));
+            nodes.push(N('s1', 12, 6, box(12, 6, { w: 4, d: 4, h: 8, c: 'yellow' })));
+            nodes.push(N('reg', -12, 6, box(-12, 6, { w: 4, d: 4, h: 8, c: 'green' })));
+            return { nodes, flows: [{ route: ['reg', 'sm'], kind: 'write', rate: 1 }, { route: ['s1', 'sm'], kind: 'write', rate: 0.8 }] };
+          },
+        },
+      ],
+    },
+    {
+      id: 'tiling',
+      title: 'Shared-memory tiling',
+      summary: 'Stage a tile in fast memory, reuse it, then write once.',
+      steps: [
+        {
+          short: 'Tiles',
+          title: 'Load once, reuse many times',
+          body: `A naive multiply rereads global memory for every reuse. <span class="term">Tiling</span>
+                loads a block-sized tile into <b>shared memory</b>, reuses it from there, and writes
+                the result once — cutting HBM traffic dramatically.`,
+          code: [
+            { t: '__shared__ float As[32], Bs[32];', hw: 's1' },
+            { t: 'As[t] = A[row*K + t];  // 1 global load', hw: 'hbm' },
+            { t: 'Bs[t] = B[t*N + col];', hw: 'hbm' },
+            { t: '__syncthreads();', hw: 'sm' },
+            { t: 'for (k) acc += As[k]*Bs[k]; // from shared', hw: 's1' },
+          ],
+          goals: [{ text: 'Shared tile cuts global traffic', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('hbm', 0, 12, vram(0, 12, { c: 'violet', h: 24 })),
+              N('s1', 0, 0, box(0, 0, { w: 10, d: 10, h: 8, c: 'yellow' }) + topText(0, 0, 8, ['SMEM TILE'])),
+              N('sm', 0, -12, sm(0, -12, { w: 10, d: 10, h: 8 }) + topText(0, -12, 8, ['SM'])),
+            ],
+            flows: [{ route: ['hbm', 's1'], kind: 'write', rate: 0.6 }, { route: ['s1', 'sm'], kind: 'write', rate: 1.4 }],
+          }),
         },
       ],
     },
@@ -203,6 +281,12 @@ const boardDev = {
           body: `The <span class="term">VRM</span> (voltage regulator module) steps the 12 V from the
                 PCIe slot and power cables down to the ~1 V the die needs, at hundreds of amps.
                 More phases = cleaner, cooler power.`,
+          code: [
+            { t: '// board power tree (schematic view)', hw: null },
+            { t: 'PCIE_12V  ──▶ VRM phases ──▶ VCORE', hw: 'vrm' },
+            { t: 'EPS_12V   ──▶ VRM phases ──▶ VCORE', hw: 'src' },
+            { t: 'VCORE (~1.0 V, ~300 A) ──▶ GPU die', hw: 'die' },
+          ],
           goals: [{ text: '12 V → ~1 V at high current', step: 0 }],
           scene: () => ({
             nodes: [
@@ -228,6 +312,25 @@ const boardDev = {
             flows: [{ route: ['die', 'plate'], kind: 'mine', rate: 0.8 }, { route: ['plate', 'fin'], kind: 'mine', rate: 1 }],
           }),
         },
+        {
+          short: 'PCIe lanes',
+          title: 'The PCIe link is a bundle of lanes',
+          body: `The card talks to the CPU over <span class="term">PCIe</span>: a x16 slot is 16 lanes,
+                each a differential pair. Generation 4 runs ~2 GB/s per lane per direction — a x16
+                Gen4 link is ~32 GB/s. Fewer lanes (x8, x4) bottleneck transfers.`,
+          code: [
+            { t: '// host <-> device over PCIe', hw: null },
+            { t: 'cudaMemcpy(d, h, n, cudaMemcpyHostToDevice);', hw: 'pcie' },
+            { t: '// 16 lanes * ~2 GB/s (Gen4) ≈ 32 GB/s', hw: 'pcie' },
+            { t: 'kernel<<<g, b>>>(d);   // compute on die', hw: 'die' },
+          ],
+          goals: [{ text: 'x16 Gen4 ≈ 32 GB/s', step: 0 }],
+          scene: () => {
+            const nodes = [N('cpu', -14, 0, gpu(-14, 0, { c: 'blue' }) + topText(-14, 0, 16, ['CPU'])), N('die', 14, 0, gpu(14, 0, { c: 'green' }) + topText(14, 0, 16, ['GPU']))];
+            for (let l = 0; l < 8; l++) nodes.push(N('pcie', -10 + l * 2.8, 0, box(-10 + l * 2.8, 0, { w: 1.4, d: 6, h: 2, c: 'yellow' })));
+            return { nodes, flows: [{ route: ['cpu', 'pcie', 'die'], kind: 'msg', rate: 1.2 }] };
+          },
+        },
       ],
     },
   ],
@@ -252,6 +355,13 @@ const advanced = {
           body: `A <span class="term">tensor core</span> performs a small matrix-multiply-accumulate
                 (D = A·B + C) in a single clock. This is why GPUs dominate deep-learning training
                 and inference.`,
+          code: [
+            { t: 'wmma::fragment a, b, c;      // register tiles', hw: 'tc' },
+            { t: 'load_matrix_sync(a, A);      // from shared', hw: 'a' },
+            { t: 'load_matrix_sync(b, B);', hw: 'b' },
+            { t: 'mma_sync(c, a, b, c);        // ONE tensor-core op', hw: 'tc' },
+            { t: 'store_matrix_sync(C, c);     // write back', hw: 'c' },
+          ],
           goals: [{ text: 'One instruction = one matmul', step: 0 }],
           scene: () => ({
             nodes: [
@@ -295,6 +405,53 @@ const advanced = {
 };
 
 export const course = [foundations, memory, cuda, boardDev, advanced];
+
+// ---- Practice exercises ---------------------------------------------------
+// Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
+// reference solution + which hardware part it targets. Rendered on the
+// Practice page with a reveal-answer toggle.
+export const practice = [
+  {
+    id: 'p-coalesce',
+    title: 'Fix the strided read',
+    topic: 'Memory coalescing',
+    hw: 'global memory (HBM)',
+    prompt: `This kernel reads with a stride of 32, so each warp issues 32 transactions. Rewrite the index so the warp reads contiguous addresses.`,
+    starter: `__global__ void stride(float* out, const float* in, int n) {\n  int i = threadIdx.x + blockIdx.x * blockDim.x;\n  out[i] = in[i * 32];   // strided\n}`,
+    solution: `__global__ void coalesced(float* out, const float* in, int n) {\n  int i = threadIdx.x + blockIdx.x * blockDim.x;\n  out[i] = in[i];        // contiguous → 1 transaction\n}`,
+    hint: 'Adjacent threads (0,1,2,3…) should touch adjacent addresses.',
+  },
+  {
+    id: 'p-tile',
+    title: 'Stage a shared-memory tile',
+    topic: 'Shared memory',
+    hw: 'shared memory / L1',
+    prompt: `Add a shared-memory tile so each input element is loaded from global memory once and reused from shared memory.`,
+    starter: `__global__ void scale(float* g, float k, int n) {\n  int i = threadIdx.x + blockIdx.x * blockDim.x;\n  g[i] = g[i] * k;       // rereads global\n}`,
+    solution: `__global__ void scale(float* g, float k, int n) {\n  __shared__ float tile[256];\n  int i = threadIdx.x + blockIdx.x * blockDim.x;\n  tile[threadIdx.x] = g[i];\n  __syncthreads();\n  g[i] = tile[threadIdx.x] * k;\n}`,
+    hint: 'Declare __shared__, load into it, __syncthreads(), then compute.',
+  },
+  {
+    id: 'p-occupancy',
+    title: 'Raise occupancy',
+    topic: 'Occupancy',
+    hw: 'SM (streaming multiprocessor)',
+    prompt: `This block uses 4 KB of shared memory and many registers, limiting resident warps. Reduce shared usage so more blocks fit on each SM.`,
+    starter: `__global__ void k(float* o) {\n  __shared__ float s[4096];   // 16 KB, too big\n  float acc[64] = {0};        // many registers\n  for (int j=0;j<64;j++) acc[j] = o[i+j];\n}`,
+    solution: `__global__ void k(float* o) {\n  __shared__ float s[512];    // 2 KB → more blocks/SM\n  float acc = 0;              // one register\n  for (int j=0;j<64;j++) acc += o[i+j];\n}`,
+    hint: 'Smaller shared footprint + fewer registers → higher occupancy.',
+  },
+  {
+    id: 'p-vrm',
+    title: 'Trace the power tree',
+    topic: 'Board power delivery',
+    hw: 'VRM / PCB',
+    prompt: `Fill in the blanks so 12 V from the slot and cable reaches the die at ~1 V through the VRM.`,
+    starter: `PCIE_12V ──▶ ( ____ ) ──▶ VCORE\nEPS_12V  ──▶ ( ____ ) ──▶ VCORE\nVCORE (~1.0 V) ──▶ ( ____ )`,
+    solution: `PCIE_12V ──▶ ( VRM phases ) ──▶ VCORE\nEPS_12V  ──▶ ( VRM phases ) ──▶ VCORE\nVCORE (~1.0 V) ──▶ ( GPU die )`,
+    hint: 'The voltage regulator module sits between 12 V and the die.',
+  },
+];
 
 // Learning resources — real repos/tutorials to go deeper (the "use the codes
 // from the repo" ask). Surfaced in the UI's Resources panel.
