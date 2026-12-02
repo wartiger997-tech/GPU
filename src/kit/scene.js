@@ -201,6 +201,16 @@ export function createScene(container, opts = {}) {
       scene.background = new THREE.Color(v ? 0x0f2443 : 0xf4ebe0);
       ground.material.color.set(v ? 0x0d1b33 : 0xe6ddd0);
     },
+    fit() {
+      const bb = new THREE.Box3().setFromObject(root);
+      if (bb.isEmpty()) return;
+      const sphere = bb.getBoundingSphere(new THREE.Sphere());
+      const dir = camera.position.clone().sub(controls.target).normalize();
+      const dist = Math.max(controls.minDistance, sphere.radius * 2.6);
+      controls.target.copy(sphere.center);
+      desiredTarget.copy(sphere.center);
+      camera.position.copy(sphere.center).add(dir.multiplyScalar(dist));
+    },
     snapshot() { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/png'); },
     resetView() {
       camera.position.set(34, 30, 40);

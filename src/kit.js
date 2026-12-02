@@ -24,6 +24,7 @@ app.innerHTML = `
         <button class="btn" id="explodeBtn">Explode</button>
         <button class="btn" id="viewBtn">Top view</button>
         <button class="btn" id="resetBtn">Reset view</button>
+        <button class="btn" id="fitBtn">Fit</button>
         <button class="btn" id="zoomOutBtn">−</button>
         <button class="btn" id="zoomInBtn">+</button>
         <a class="btn" href="./index.html">← Course</a>
@@ -130,6 +131,7 @@ document.getElementById('next').onclick = () => {
   else go(step + 1);
 };
 document.getElementById('resetBtn').onclick = () => view.resetView();
+document.getElementById('fitBtn').onclick = () => view.fit();
 document.getElementById('zoomInBtn').onclick = () => view.zoom(0.85);
 document.getElementById('zoomOutBtn').onclick = () => view.zoom(1.18);
 document.getElementById('nightBtn').onclick = (e) => {

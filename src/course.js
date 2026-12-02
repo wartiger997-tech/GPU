@@ -4444,7 +4444,133 @@ const blending = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign, apis, storage, virtualization, benchmarking, networking, containers, shaderCaches, gpuPhysics, volumetrics, procedural, assetFormats, goldenTests, alignment, divergence, rasterRules, blending];
+// ==========================================================================
+// CHAPTER 70 — Texture compression
+// ==========================================================================
+const texComp = {
+  id: 'tex-compression',
+  title: 'Tex Compression',
+  blurb: 'BCn and ASTC — 4–8× less memory, same bandwidth budget.',
+  lessons: [
+    {
+      id: 'bcn',
+      title: 'BCn formats',
+      summary: 'Block-compressed desktop formats (BC1–BC7).',
+      steps: [
+        {
+          short: 'BCn',
+          title: '4×4 blocks, one palette',
+          body: `Desktop GPUs use <b>BCn</b> formats: each 4×4 block becomes 4–16 bytes, so BC1 is 4-bit
+                per pixel and BC7 is 8-bit with high quality. They stay compressed in VRAM and are
+                decoded by fixed-function texture units for free.`,
+          code: [
+            { t: '// BC7: 8 bpp, high quality', hw: 'vram' },
+            { t: 'texture unit decodes', hw: 'tex' },
+          ],
+          goals: [{ text: '4–8× smaller in VRAM', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', -12, 0, vram(-12, 0, { c: 'violet' })),
+              N('tex', 12, 0, box(12, 0, { w: 6, d: 6, h: 6, c: 'blue' }) + topText(12, 0, 6, ['BCn'])),
+            ],
+            flows: [{ route: ['vram', 'tex'], kind: 'write', rate: 1.1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'astc',
+      title: 'ASTC',
+      summary: 'Mobile-friendly block compression with many sizes.',
+      steps: [
+        {
+          short: 'ASTC',
+          title: 'Pick your block size',
+          body: `<b>ASTC</b> (Adaptive Scalable Texture Compression) is the mobile standard: choose a
+                block size from 4×4 (high quality) to 12×12 (tiny), trading quality for memory. It
+                is supported across modern mobile and desktop GPUs.`,
+          code: [
+            { t: '// ASTC 6x6 ~ 3.56 bpp', hw: 'vram' },
+            { t: 'transcode at load', hw: 'tex' },
+          ],
+          goals: [{ text: 'Flexible block sizes', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('tex', 0, 0, box(0, 0, { w: 12, d: 10, h: 5, c: 'green' }) + topText(0, 0, 5, ['ASTC'])),
+              N('vram', 0, 12, vram(0, 12, { c: 'blue' })),
+            ],
+            flows: [{ route: ['vram', 'tex'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 71 — Mesh compression
+// ==========================================================================
+const meshComp = {
+  id: 'mesh-compression',
+  title: 'Mesh Compression',
+  blurb: 'meshopt and quantization — smaller, faster meshes.',
+  lessons: [
+    {
+      id: 'meshopt',
+      title: 'meshoptimizer',
+      summary: 'Compress and reorder meshes for the GPU.',
+      steps: [
+        {
+          short: 'meshopt',
+          title: 'Smaller and cache-friendly',
+          body: `The <b>meshoptimizer</b> library compresses vertex/index buffers and <b>reorders</b>
+                vertices for better post-transform cache reuse. It also strips and simplifies meshes —
+                smaller downloads and faster draws with no visible loss.`,
+          code: [
+            { t: 'meshopt_encodeVertexBuffer(...)', hw: 'vram' },
+            { t: 'reorder for vertex cache', hw: 'sm' },
+          ],
+          goals: [{ text: 'Compress + reorder', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', -12, 0, box(-12, 0, { w: 6, d: 6, h: 5, c: 'violet' }) + topText(-12, 0, 5, ['MESH'])),
+              N('sm', 12, 0, sm(12, 0, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['vram', 'sm'], kind: 'write', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'quantize',
+      title: 'Attribute quantization',
+      summary: 'Store positions/normals in fewer bits.',
+      steps: [
+        {
+          short: 'Quantize',
+          title: '16-bit is usually enough',
+          body: `Quantizing vertex attributes (e.g. positions to 16-bit, normals to 10-10-10) shrinks
+                meshes substantially. The GPU dequantizes in the vertex shader — a tiny cost for a
+                large memory and bandwidth saving.`,
+          code: [
+            { t: '// 16-bit positions + 10-10-10 normals', hw: 'vram' },
+            { t: 'vs dequantizes', hw: 'sm' },
+          ],
+          goals: [{ text: 'Fewer bits per attribute', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('sm', 0, 0, sm(0, 0, { w: 10, d: 10, h: 6 }) + topText(0, 0, 6, ['DEQUANT'])),
+              N('vram', 0, 12, vram(0, 12, { c: 'orange' })),
+            ],
+            flows: [{ route: ['vram', 'sm'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign, apis, storage, virtualization, benchmarking, networking, containers, shaderCaches, gpuPhysics, volumetrics, procedural, assetFormats, goldenTests, alignment, divergence, rasterRules, blending, texComp, meshComp];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
