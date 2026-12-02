@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
-export function createScene(container) {
+export function createScene(container, opts = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -51,8 +51,25 @@ export function createScene(container) {
   scene.add(root);
   let exploded = false;
   let running = false;
+  let wireframe = false;
   let curUpto = 0, curSteps = [];
   const allMeshes = [];
+
+  // click-to-pick: jump to the step a clicked part belongs to
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  renderer.domElement.addEventListener('pointerdown', (ev) => {
+    const r = renderer.domElement.getBoundingClientRect();
+    pointer.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
+    pointer.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(root.children, true);
+    if (hits.length) {
+      let o = hits[0].object;
+      while (o && o.userData.step == null) o = o.parent;
+      if (o && opts.onPick) opts.onPick(o.userData.step);
+    }
+  });
 
   // ---- part factory -------------------------------------------------------
   const spinning = []; // {mesh, speed}
@@ -131,8 +148,9 @@ export function createScene(container) {
       for (let s = 0; s <= upto && s < steps.length; s++) {
         for (const p of steps[s].parts) {
           const m = makePart(p);
+          m.userData.step = s;
           if (exploded) m.position.y += idx * 1.6; // lift each part for an exploded view
-          m.traverse((o) => { if (o.isMesh && o.material) { o.material.emissive = new THREE.Color(0x45c7b6); o.material.emissiveIntensity = 0; allMeshes.push(o); } });
+          m.traverse((o) => { if (o.isMesh && o.material) { o.material.emissive = new THREE.Color(0x45c7b6); o.material.emissiveIntensity = 0; o.material.wireframe = wireframe; allMeshes.push(o); } });
           root.add(m);
           idx++;
         }
@@ -142,6 +160,8 @@ export function createScene(container) {
     isExploded() { return exploded; },
     setRunning(v) { running = v; if (!v) allMeshes.forEach((o) => (o.material.emissiveIntensity = 0)); },
     isRunning() { return running; },
+    setWireframe(v) { wireframe = v; allMeshes.forEach((o) => (o.material.wireframe = v)); },
+    isWireframe() { return wireframe; },
     resetView() {
       camera.position.set(34, 30, 40);
       controls.target.set(0, 2, 0);

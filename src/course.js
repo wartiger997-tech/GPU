@@ -2808,7 +2808,127 @@ const geometry = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry];
+// ==========================================================================
+// CHAPTER 44 — Anti-aliasing
+// ==========================================================================
+const aa = {
+  id: 'antialiasing',
+  title: 'Anti-aliasing',
+  blurb: 'MSAA, FXAA and TAA — removing jagged edges.',
+  lessons: [
+    {
+      id: 'msaa',
+      title: 'MSAA',
+      summary: 'More samples per pixel, resolve once.',
+      steps: [
+        {
+          short: 'MSAA',
+          title: 'Coverage, sampled',
+          body: `Multisample AA runs the fragment shader once per pixel but tracks <b>coverage</b> at
+                multiple sample points, smoothing triangle edges. It is cheap and high quality for
+                geometry edges, but does nothing for shader aliasing.`,
+          code: [
+            { t: 'fb = multisample(4)', hw: 'vram' },
+            { t: 'resolve(fb) -> color', hw: 'sm' },
+          ],
+          goals: [{ text: 'Coverage samples smooth edges', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', 0, 0, box(0, 0, { w: 12, d: 8, h: 5, c: 'violet' }) + topText(0, 0, 5, ['MSAA 4x'])),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['vram', 'sm'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'taa',
+      title: 'TAA',
+      summary: 'Blend across frames with motion vectors.',
+      steps: [
+        {
+          short: 'TAA',
+          title: 'Accumulate over time',
+          body: `Temporal AA <b>accumulates</b> colour across frames, using <b>motion vectors</b> to
+                reproject history. It removes shimmer cheaply but can ghost or blur; good TAA is a
+                delicate balance of history weight and clamping.`,
+          code: [
+            { t: 'hist = reproject(prev, motion)', hw: 'vram' },
+            { t: 'out = mix(hist, cur, 0.1)', hw: 'sm' },
+          ],
+          goals: [{ text: 'Reproject + blend history', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', -12, 0, vram(-12, 0, { c: 'blue' })),
+              N('sm', 12, 0, sm(12, 0, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['vram', 'sm'], kind: 'write', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 45 — Compute shaders
+// ==========================================================================
+const computeShaders = {
+  id: 'compute-shaders',
+  title: 'Compute Shaders',
+  blurb: 'General GPU work inside a graphics API.',
+  lessons: [
+    {
+      id: 'cs-basics',
+      title: 'Compute shaders',
+      summary: 'Dispatch work groups from the render API.',
+      steps: [
+        {
+          short: 'Dispatch',
+          title: 'A kernel without CUDA',
+          body: `A <b>compute shader</b> (WGSL/HLSL/GLSL) runs general code in a graphics API. You
+                <b>dispatch</b> work groups; invocations get a global id and share group memory — the
+                same model as a CUDA kernel, portable across vendors and the browser.`,
+          code: [
+            { t: 'dispatchWorkgroups(gx, gy, gz)', hw: 'die' },
+            { t: 'invocation = gid (global id)', hw: 'sm' },
+          ],
+          goals: [{ text: 'Dispatch groups, gid = thread', step: 0 }],
+          scene: () => ({
+            nodes: [N('die', 0, 0, gpu(0, 0, { c: 'green', w: 12, d: 10 }) + topText(0, 0, 16, ['DISPATCH'])), N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 }))],
+            flows: [{ route: ['sm', 'die'], kind: 'msg', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'cs-barriers',
+      title: 'Barriers',
+      summary: 'Group sync and memory barriers between passes.',
+      steps: [
+        {
+          short: 'Barrier',
+          title: 'Sync within a work group',
+          body: `Compute shaders use <b>barriers</b> (workgroupBarrier + memoryBarrier) to synchronise
+                a group and order its memory. Unlike CUDA there is no grid-wide barrier, so cross-group
+                cooperation needs multiple dispatches.`,
+          code: [
+            { t: 'workgroupBarrier()', hw: 'sm' },
+            { t: 'memoryBarrierShared()', hw: 's1' },
+          ],
+          goals: [{ text: 'Barriers order group memory', step: 0 }],
+          scene: () => ({
+            nodes: [N('s1', 0, 0, box(0, 0, { w: 12, d: 8, h: 5, c: 'yellow' }) + topText(0, 0, 5, ['GROUPMEM'])), N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 }))],
+            flows: [{ route: ['s1', 'sm'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a

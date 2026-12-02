@@ -17,6 +17,7 @@ app.innerHTML = `
       <div class="kit__top-actions">
         <span class="btn kit__count-badge" id="partCount">0 parts</span>
         <button class="btn" id="runBtn">▶ Run</button>
+        <button class="btn" id="wireBtn">Wireframe</button>
         <button class="btn" id="explodeBtn">Explode</button>
         <button class="btn" id="viewBtn">Top view</button>
         <button class="btn" id="resetBtn">Reset view</button>
@@ -38,7 +39,7 @@ app.innerHTML = `
     </div>
   </div>`;
 
-const view = createScene(document.getElementById('canvas'));
+const view = createScene(document.getElementById('canvas'), { onPick: (i) => { if (i != null && !onMap) go(i); } });
 
 function renderSteps() {
   document.getElementById('steps').innerHTML = buildSteps
@@ -124,6 +125,11 @@ document.getElementById('runBtn').onclick = (e) => {
   const on = !view.isRunning();
   view.setRunning(on);
   e.currentTarget.textContent = on ? '❙❙ Stop' : '▶ Run';
+};
+document.getElementById('wireBtn').onclick = (e) => {
+  const on = !view.isWireframe();
+  view.setWireframe(on);
+  e.currentTarget.textContent = on ? 'Solid' : 'Wireframe';
 };
 
 function updatePartCount() {
