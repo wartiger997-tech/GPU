@@ -50,6 +50,8 @@ code { font-family: ui-monospace, Menlo, monospace; }
 
 /* steps */
 .kit__steps { overflow-y: auto; border-right: 1px solid var(--line); background: var(--sheet); padding: 10px; }
+.kit__steps #steps { display: contents; }
+.kit__hints { font-size: 10.5px; color: var(--muted); text-align: center; padding: 10px 6px 2px; border-top: 1px solid var(--line); margin-top: 8px; line-height: 1.5; }
 .kit__step {
   display: flex; align-items: center; gap: 11px; width: 100%; text-align: left;
   border: 1px solid transparent; background: transparent;

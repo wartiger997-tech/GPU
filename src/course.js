@@ -3058,7 +3058,133 @@ const vr = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr];
+// ==========================================================================
+// CHAPTER 48 — Path tracing
+// ==========================================================================
+const pathTracing = {
+  id: 'path-tracing',
+  title: 'Path Tracing',
+  blurb: 'Simulate light transport, then denoise the result.',
+  lessons: [
+    {
+      id: 'path-trace',
+      title: 'Path tracing',
+      summary: 'Follow rays of light from the camera into the scene.',
+      steps: [
+        {
+          short: 'Paths',
+          title: 'Light, one bounce at a time',
+          body: `A <b>path tracer</b> shoots a ray per pixel, bounces it through the scene, and
+                accumulates radiance. Many samples per pixel average out noise into a photoreal
+                image — the offline gold standard, now real-time with RT cores and denoising.`,
+          code: [
+            { t: 'for s in samples:', hw: 'die' },
+            { t: '  L += trace(bounce(ray))', hw: 'rt' },
+          ],
+          goals: [{ text: 'Average many light paths', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('rt', 0, 0, gpu(0, 0, { c: 'green', w: 10, d: 10 }) + topText(0, 0, 16, ['PATH TRACER'])),
+              N('vram', 0, 12, box(0, 12, { w: 10, d: 6, h: 5, c: 'violet' }) + topText(0, 12, 5, ['SCENE'])),
+            ],
+            flows: [{ route: ['rt', 'vram'], kind: 'msg', rate: 1.2 }, { route: ['vram', 'rt'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'denoise',
+      title: 'Denoising',
+      summary: 'Reconstruct a clean image from few noisy samples.',
+      steps: [
+        {
+          short: 'Denoise',
+          title: 'AI cleans up the noise',
+          body: `Real-time path tracing uses few samples, so the image is noisy. A <b>denoiser</b>
+                (often a small neural network) reconstructs a clean frame from the noisy buffer plus
+                auxiliary data (normals, depth) — the trick that makes noisy 1-sample tracing usable.`,
+          code: [
+            { t: 'noisy = trace(1 spp)', hw: 'rt' },
+            { t: 'clean = denoise(noisy, aux)', hw: 'tc' },
+          ],
+          goals: [{ text: 'Few samples + denoise', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('rt', -12, 0, box(-12, 0, { w: 5, d: 5, h: 5, c: 'red' }) + topText(-12, 0, 5, ['NOISY'])),
+              N('tc', 12, 0, gpu(12, 0, { c: 'green' }) + topText(12, 0, 16, ['DENOISE'])),
+            ],
+            flows: [{ route: ['rt', 'tc'], kind: 'write', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 49 — Upscaling
+// ==========================================================================
+const upscaling = {
+  id: 'upscaling',
+  title: 'Upscaling',
+  blurb: 'Render fewer pixels, reconstruct a sharp image.',
+  lessons: [
+    {
+      id: 'tsr',
+      title: 'Temporal upscaling',
+      summary: 'DLSS/FSR render low-res and reconstruct high-res.',
+      steps: [
+        {
+          short: 'TSR',
+          title: 'Reconstruct the missing pixels',
+          body: `Technologies like <b>DLSS</b> and <b>FSR</b> render at a lower resolution, then use motion
+                vectors and history to <b>reconstruct</b> a sharp high-res frame. You get near-native
+                quality at a fraction of the pixel cost — the biggest FPS win in modern games.`,
+          code: [
+            { t: 'low = render(scale=0.67)', hw: 'die' },
+            { t: 'full = upscale(low, motion)', hw: 'tc' },
+          ],
+          goals: [{ text: 'Low-res render, high-res out', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', -12, 0, box(-12, 0, { w: 5, d: 5, h: 5, c: 'blue' }) + topText(-12, 0, 5, ['LOW-RES'])),
+              N('tc', 12, 0, gpu(12, 0, { c: 'green' }) + topText(12, 0, 16, ['UPSCALE'])),
+            ],
+            flows: [{ route: ['die', 'tc'], kind: 'write', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'frame-gen',
+      title: 'Frame generation',
+      summary: 'Synthesise an entire in-between frame.',
+      steps: [
+        {
+          short: 'Frame gen',
+          title: 'Invent the frame in the middle',
+          body: `Beyond upscaling, <b>frame generation</b> synthesises a whole new frame between two
+                rendered ones, using optical flow and the game’s motion data. It can double apparent
+                FPS, though it adds a touch of latency and can smear fast motion.`,
+          code: [
+            { t: 'mid = generate(frameN, frameN+1)', hw: 'tc' },
+            { t: '// display N, mid, N+1 ...', hw: 'vram' },
+          ],
+          goals: [{ text: 'Synthesise in-between frames', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('tc', 0, 0, gpu(0, 0, { c: 'orange', w: 12, d: 10 }) + topText(0, 0, 16, ['FRAME GEN'])),
+              N('vram', 0, 12, vram(0, 12, { c: 'violet' })),
+            ],
+            flows: [{ route: ['vram', 'tc'], kind: 'write', rate: 1.3 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a

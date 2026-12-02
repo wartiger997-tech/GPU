@@ -3703,7 +3703,10 @@ void main() {
     </header>
 
     <div class="kit__body">
-      <aside class="kit__steps" id="steps"></aside>
+      <aside class="kit__steps">
+        <div id="steps"></div>
+        <div class="kit__hints">←/→ step · E explode · R run · W wire · S spin</div>
+      </aside>
       <main class="kit__stage">
         <div class="kit__canvas" id="canvas"></div>
         <section class="kit__info" id="info"></section>
