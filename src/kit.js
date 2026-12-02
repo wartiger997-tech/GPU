@@ -18,6 +18,7 @@ app.innerHTML = `
         <span class="btn kit__count-badge" id="partCount">0 parts</span>
         <button class="btn" id="runBtn">▶ Run</button>
         <button class="btn" id="wireBtn">Wireframe</button>
+        <button class="btn" id="spinBtn">Spin</button>
         <button class="btn" id="explodeBtn">Explode</button>
         <button class="btn" id="viewBtn">Top view</button>
         <button class="btn" id="resetBtn">Reset view</button>
@@ -131,6 +132,11 @@ document.getElementById('wireBtn').onclick = (e) => {
   view.setWireframe(on);
   e.currentTarget.textContent = on ? 'Solid' : 'Wireframe';
 };
+document.getElementById('spinBtn').onclick = (e) => {
+  const on = !view.isAutoRotate();
+  view.setAutoRotate(on);
+  e.currentTarget.textContent = on ? 'Stop spin' : 'Spin';
+};
 
 function updatePartCount() {
   const n = buildSteps.slice(0, step + 1).reduce((a, s) => a + s.parts.length, 0);
@@ -141,6 +147,11 @@ function updatePartCount() {
 addEventListener('keydown', (e) => {
   if (e.key === 'ArrowRight') document.getElementById('next').click();
   if (e.key === 'ArrowLeft') document.getElementById('prev').click();
+  const k = e.key.toLowerCase();
+  if (k === 'e') document.getElementById('explodeBtn').click();
+  if (k === 'r') document.getElementById('runBtn').click();
+  if (k === 'w') document.getElementById('wireBtn').click();
+  if (k === 's') document.getElementById('spinBtn').click();
 });
 
 function resize() {

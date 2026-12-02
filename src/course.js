@@ -2928,7 +2928,137 @@ const computeShaders = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders];
+// ==========================================================================
+// CHAPTER 46 — Tile-based rendering
+// ==========================================================================
+const tiled = {
+  id: 'tiled',
+  title: 'Tile-Based',
+  blurb: 'How mobile GPUs save bandwidth with on-chip tiles.',
+  lessons: [
+    {
+      id: 'tbr',
+      title: 'Tile-based deferred',
+      summary: 'Render a tile at a time into fast on-chip memory.',
+      steps: [
+        {
+          short: 'TBR',
+          title: 'Keep the framebuffer on-chip',
+          body: `Mobile GPUs use <b>tile-based deferred rendering</b> (TBDR): the frame is split into
+                small tiles, each rendered entirely in fast on-chip memory and only then written to
+                main memory once. This slashes the bandwidth that would otherwise drain a phone’s
+                battery.`,
+          code: [
+            { t: '// bin triangles into tiles', hw: 'sm' },
+            { t: 'render tile in on-chip RAM', hw: 's1' },
+            { t: 'flush tile -> main memory once', hw: 'vram' },
+          ],
+          goals: [{ text: 'One tile in memory at a time', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('s1', 0, 0, box(0, 0, { w: 10, d: 10, h: 4, c: 'yellow' }) + topText(0, 0, 4, ['TILE'])),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+              N('vram', -14, 0, vram(-14, 0, { c: 'violet' })),
+            ],
+            flows: [{ route: ['vram', 's1'], kind: 'write', rate: 0.8 }, { route: ['s1', 'sm'], kind: 'write', rate: 1.2 }, { route: ['sm', 'vram'], kind: 'write', rate: 0.8 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'hiz',
+      title: 'Hierarchical Z',
+      summary: 'Reject hidden fragments before shading.',
+      steps: [
+        {
+          short: 'Hi-Z',
+          title: 'Skip work that is hidden',
+          body: `A <b>hierarchical Z</b> pyramid lets the GPU test whole blocks of pixels against the
+                depth buffer at once, discarding occluded fragments <b>before</b> the fragment shader —
+                a huge saving when overdraw is high.`,
+          code: [
+            { t: 'if (occluded(tile)) discard;', hw: 's1' },
+            { t: '// shade only visible fragments', hw: 'sm' },
+          ],
+          goals: [{ text: 'Early-Z rejects hidden work', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('s1', 0, 0, box(0, 0, { w: 10, d: 8, h: 5, c: 'blue' }) + topText(0, 0, 5, ['Hi-Z'])),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['s1', 'sm'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 47 — VR & stereo
+// ==========================================================================
+const vr = {
+  id: 'vr',
+  title: 'VR & Stereo',
+  blurb: 'Two views, low latency and foveated rendering.',
+  lessons: [
+    {
+      id: 'stereo',
+      title: 'Stereo rendering',
+      summary: 'Render once per eye with a shared pass.',
+      steps: [
+        {
+          short: 'Stereo',
+          title: 'Two cameras, one scene',
+          body: `VR draws the scene <b>twice</b> — once per eye — with a small horizontal offset. Multiview
+                and instancing let one draw feed both views, halving driver overhead. The frame must
+                stay under ~11 ms to avoid motion sickness.`,
+          code: [
+            { t: 'for eye in [left, right]: render(eye)', hw: 'die' },
+            { t: '// multiview: one pass, two views', hw: 'sm' },
+          ],
+          goals: [{ text: 'Two views, < 11 ms', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'green', w: 12, d: 10 }) + topText(0, 0, 16, ['STEREO'])),
+              N('sm', -12, 10, box(-12, 10, { w: 4, d: 4, h: 5, c: 'blue' }) + topText(-12, 10, 5, ['L'])),
+              N('vram', 12, 10, box(12, 10, { w: 4, d: 4, h: 5, c: 'orange' }) + topText(12, 10, 5, ['R'])),
+            ],
+            flows: [{ route: ['sm', 'die'], kind: 'msg', rate: 1.2 }, { route: ['die', 'vram'], kind: 'msg', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'foveated',
+      title: 'Foveated rendering',
+      summary: 'Full detail where you look, less in the periphery.',
+      steps: [
+        {
+          short: 'Foveated',
+          title: 'Spend pixels on the fovea',
+          body: `Eye-tracking lets <span class="term">foveated</span> rendering use full resolution only
+                where the eye is focused, dropping detail in the periphery the eye barely notices. It
+                cuts shaded pixels dramatically — essential for high-res VR on mobile GPUs.`,
+          code: [
+            { t: '// high-res centre, low-res periphery', hw: 'vram' },
+            { t: 'shade fewer peripheral pixels', hw: 'sm' },
+          ],
+          goals: [{ text: 'Detail follows the eye', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', 0, 0, cylinder(0, 0, { r: 6, h: 6, c: 'violet' }) + topText(0, 0, 6, ['FOVEA'])),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['vram', 'sm'], kind: 'write', rate: 1.3 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a

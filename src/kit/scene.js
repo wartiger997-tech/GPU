@@ -162,6 +162,8 @@ export function createScene(container, opts = {}) {
     isRunning() { return running; },
     setWireframe(v) { wireframe = v; allMeshes.forEach((o) => (o.material.wireframe = v)); },
     isWireframe() { return wireframe; },
+    setAutoRotate(v) { controls.autoRotate = v; controls.autoRotateSpeed = 1.2; },
+    isAutoRotate() { return controls.autoRotate; },
     resetView() {
       camera.position.set(34, 30, 40);
       controls.target.set(0, 2, 0);
