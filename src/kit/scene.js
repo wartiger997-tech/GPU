@@ -212,6 +212,17 @@ export function createScene(container, opts = {}) {
       camera.position.copy(sphere.center).add(dir.multiplyScalar(dist));
     },
     snapshot() { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/png'); },
+    setView(name) {
+      const d = 52;
+      const t = new THREE.Vector3(0, 2, 0);
+      const pos = name === 'front' ? new THREE.Vector3(0, 6, d)
+        : name === 'side' ? new THREE.Vector3(d, 6, 0)
+        : name === 'top' ? new THREE.Vector3(0.1, d, 0.1)
+        : new THREE.Vector3(34, 30, 40);
+      camera.position.copy(pos);
+      controls.target.copy(t);
+      desiredTarget.copy(t);
+    },
     resetView() {
       camera.position.set(34, 30, 40);
       controls.target.set(0, 2, 0);

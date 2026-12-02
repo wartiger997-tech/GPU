@@ -4570,7 +4570,132 @@ const meshComp = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign, apis, storage, virtualization, benchmarking, networking, containers, shaderCaches, gpuPhysics, volumetrics, procedural, assetFormats, goldenTests, alignment, divergence, rasterRules, blending, texComp, meshComp];
+// ==========================================================================
+// CHAPTER 72 — Text rendering
+// ==========================================================================
+const textRendering = {
+  id: 'text-rendering',
+  title: 'Text',
+  blurb: 'Glyph atlases and SDF fonts that stay sharp at any size.',
+  lessons: [
+    {
+      id: 'glyph-atlas',
+      title: 'Glyph atlas',
+      summary: 'Pack characters into one texture, draw quads.',
+      steps: [
+        {
+          short: 'Atlas',
+          title: 'One texture, many letters',
+          body: `A <b>glyph atlas</b> packs rendered characters into a single texture; text is drawn as
+                textured quads sampling it. One texture bind for a whole string keeps draw calls low
+                and is the classic real-time text approach.`,
+          code: [
+            { t: '// sample glyph by uv from atlas', hw: 'tex' },
+            { t: 'draw quad per character', hw: 'sm' },
+          ],
+          goals: [{ text: 'One texture for all glyphs', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('tex', -12, 0, vram(-12, 0, { c: 'violet' })),
+              N('sm', 12, 0, sm(12, 0, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['tex', 'sm'], kind: 'write', rate: 1.1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'sdf-text',
+      title: 'SDF text',
+      summary: 'Signed-distance fonts scale without blur.',
+      steps: [
+        {
+          short: 'SDF text',
+          title: 'Sharp at any size',
+          body: `An <b>SDF font</b> stores each glyph as a signed-distance field, so it stays crisp at any
+                scale and can add outlines and shadows in the shader. It is the standard for crisp
+                UI text and 3D labels.`,
+          code: [
+            { t: 'd = texture(sdf, uv).r;', hw: 'tex' },
+            { t: 'alpha = smoothstep(0.5-.., d)', hw: 'sm' },
+          ],
+          goals: [{ text: 'Crisp at any scale', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('tex', 0, 0, box(0, 0, { w: 12, d: 8, h: 4, c: 'blue' }) + topText(0, 0, 4, ['SDF FONT'])),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['tex', 'sm'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 73 — UI rendering
+// ==========================================================================
+const uiRender = {
+  id: 'ui-render',
+  title: 'UI',
+  blurb: 'Batching, overdraw and rendering a 2D interface on the GPU.',
+  lessons: [
+    {
+      id: 'ui-batch',
+      title: 'UI batching',
+      summary: 'Merge many widgets into one draw call.',
+      steps: [
+        {
+          short: 'Batch',
+          title: 'One call for the whole panel',
+          body: `A UI is thousands of rectangles and glyphs. <b>Batching</b> merges them into a few draw
+                calls sharing one texture and pipeline, so the CPU is not the bottleneck — the key
+                to smooth 2D on the GPU.`,
+          code: [
+            { t: '// append quads to a shared buffer', hw: 'vram' },
+            { t: 'one draw for the batch', hw: 'sm' },
+          ],
+          goals: [{ text: 'Few draws for many widgets', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', -12, 0, box(-12, 0, { w: 6, d: 6, h: 4, c: 'violet' }) + topText(-12, 0, 4, ['QUADS'])),
+              N('sm', 12, 0, sm(12, 0, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['vram', 'sm'], kind: 'write', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'overdraw',
+      title: 'Overdraw',
+      summary: 'Layered UI shades the same pixel many times.',
+      steps: [
+        {
+          short: 'Overdraw',
+          title: 'Too many transparent layers',
+          body: `Stacked translucent panels cause <b>overdraw</b> — the same pixel shaded again and
+                again. On mobile that is a battery killer. Trim invisible layers, clip with scissor,
+                and avoid needless transparency to cut it.`,
+          code: [
+            { t: '// each layer shades the pixel', hw: 'sm' },
+            { t: 'reduce layers / use scissor', hw: 'die' },
+          ],
+          goals: [{ text: 'Minimise overdraw', step: 0 }],
+          scene: () => {
+            const nodes = [];
+            for (let i = 0; i < 4; i++) nodes.push(N('die', 0, 0, box(0, 0, { w: 12, d: 10, h: 1, z: i * 2, c: ['blue','green','orange','violet'][i] })));
+            nodes.push(N('sm', 14, 10, sm(14, 10, { w: 5, d: 5, h: 6 })));
+            return { nodes, flows: [{ route: ['sm', 'die'], kind: 'poison', rate: 1 }] };
+          },
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign, apis, storage, virtualization, benchmarking, networking, containers, shaderCaches, gpuPhysics, volumetrics, procedural, assetFormats, goldenTests, alignment, divergence, rasterRules, blending, texComp, meshComp, textRendering, uiRender];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a

@@ -25,6 +25,7 @@ app.innerHTML = `
         <button class="btn" id="viewBtn">Top view</button>
         <button class="btn" id="resetBtn">Reset view</button>
         <button class="btn" id="fitBtn">Fit</button>
+        <button class="btn" id="viewCycleBtn">Iso</button>
         <button class="btn" id="zoomOutBtn">−</button>
         <button class="btn" id="zoomInBtn">+</button>
         <a class="btn" href="./index.html">← Course</a>
@@ -132,6 +133,14 @@ document.getElementById('next').onclick = () => {
 };
 document.getElementById('resetBtn').onclick = () => view.resetView();
 document.getElementById('fitBtn').onclick = () => view.fit();
+const VIEWS = ['iso', 'front', 'side', 'top'];
+let viewIx = 0;
+document.getElementById('viewCycleBtn').onclick = (e) => {
+  viewIx = (viewIx + 1) % VIEWS.length;
+  const v = VIEWS[viewIx];
+  view.setView(v);
+  e.currentTarget.textContent = v[0].toUpperCase() + v.slice(1);
+};
 document.getElementById('zoomInBtn').onclick = () => view.zoom(0.85);
 document.getElementById('zoomOutBtn').onclick = () => view.zoom(1.18);
 document.getElementById('nightBtn').onclick = (e) => {
