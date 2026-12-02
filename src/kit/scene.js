@@ -10,7 +10,7 @@ export function createScene(container) {
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0f2443);
+  scene.background = new THREE.Color(0xf4ebe0);
 
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 500);
   camera.position.set(34, 30, 40);
@@ -24,8 +24,8 @@ export function createScene(container) {
   controls.maxPolarAngle = Math.PI * 0.52;
 
   // lighting
-  scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x0a1a2f, 0.9));
-  const key = new THREE.DirectionalLight(0xffffff, 1.1);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xe6ddd0, 0.9));
+  const key = new THREE.DirectionalLight(0xffffff, 1.15);
   key.position.set(20, 40, 24);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
@@ -33,14 +33,14 @@ export function createScene(container) {
   key.shadow.camera.left = -40; key.shadow.camera.right = 40;
   key.shadow.camera.top = 40; key.shadow.camera.bottom = -40;
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0x45c7b6, 0.5);
+  const rim = new THREE.DirectionalLight(0x45c7b6, 0.35);
   rim.position.set(-24, 16, -20);
   scene.add(rim);
 
   // ground
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(70, 64),
-    new THREE.MeshStandardMaterial({ color: 0x0d1b33, roughness: 1 })
+    new THREE.MeshStandardMaterial({ color: 0xe6ddd0, roughness: 1 })
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -1.6;

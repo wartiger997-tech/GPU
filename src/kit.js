@@ -25,12 +25,7 @@ app.innerHTML = `
       <aside class="kit__steps" id="steps"></aside>
       <main class="kit__stage">
         <div class="kit__canvas" id="canvas"></div>
-        <div class="kit__hud">
-          <div class="kit__kicker" id="kicker"></div>
-          <h2 class="kit__title" id="title"></h2>
-          <p class="kit__intro" id="intro"></p>
-          <div class="kit__code" id="code"></div>
-        </div>
+        <section class="kit__info" id="info"></section>
         <div class="kit__nav">
           <button class="btn" id="prev">← Back</button>
           <span class="kit__count" id="count"></span>
@@ -45,51 +40,63 @@ const view = createScene(document.getElementById('canvas'));
 function renderSteps() {
   document.getElementById('steps').innerHTML = buildSteps
     .map((s, i) => `
-      <button class="kit__step${i === step ? ' is-active' : ''}${i < step ? ' is-done' : ''}" data-i="${i}">
+      <button class="kit__step${i === step && !onMap ? ' is-active' : ''}${i < step || onMap ? ' is-done' : ''}" data-i="${i}">
         <span class="kit__step-n">${i + 1}</span>
         <span class="kit__step-label">${s.label}<small>${s.kicker}</small></span>
       </button>`)
     .join('');
 }
 
+function checksHtml(checks) {
+  const allOk = checks.every((c) => c.ok);
+  return `<div class="kit__status${allOk ? ' is-ok' : ''}">
+    <span class="kit__status-dot"></span>
+    <b>${allOk ? 'Working' : 'Check'}</b>
+    <ul>${checks.map((c) => `<li>${c.ok ? '✓' : '✗'} ${c.text}</li>`).join('')}</ul>
+  </div>`;
+}
+
 function renderStage() {
+  onMap = false;
   const s = buildSteps[step];
-  document.getElementById('kicker').textContent = s.kicker;
-  document.getElementById('title').textContent = s.title;
-  document.getElementById('intro').textContent = s.intro;
-  document.getElementById('code').innerHTML = (s.code || [])
-    .map((c) => `<div class="kit__codeline"><span class="dot"></span><code>${c.t}</code><em>${c.hw}</em></div>`)
-    .join('');
+  const code = (s.code || []).map((c) => `<div class="kit__codeline"><code>${c.t}</code><em>${c.hw}</em></div>`).join('');
+  document.getElementById('info').innerHTML = `
+    <div class="kit__kicker">${s.kicker}</div>
+    <h2 class="kit__title">${s.title}</h2>
+    <p class="kit__intro">${s.intro}</p>
+    ${s.details ? `<div class="kit__block"><h3>Parts added</h3>${s.details.map((d) => `<div class="kit__detail"><b>${d.name}</b><span>${d.text}</span></div>`).join('')}</div>` : ''}
+    ${s.wiring ? `<div class="kit__block"><h3>Wiring</h3><ul class="kit__wiring">${s.wiring.map((w) => `<li>${w}</li>`).join('')}</ul></div>` : ''}
+    ${code ? `<div class="kit__block"><h3>Code → hardware</h3><div class="kit__code">${code}</div></div>` : ''}
+    ${s.checks ? checksHtml(s.checks) : ''}`;
   document.getElementById('count').textContent = `${step + 1} / ${buildSteps.length}`;
   document.getElementById('prev').disabled = step === 0;
   document.getElementById('next').textContent = step === buildSteps.length - 1 ? 'Code map →' : 'Next →';
   view.reveal(step, buildSteps);
   renderSteps();
-}
-
-function go(i) {
-  if (i < 0) return;
-  onMap = false;
-  if (i >= buildSteps.length) return showCodeMap();
-  step = i;
-  renderStage();
+  document.getElementById('info').scrollTop = 0;
 }
 
 function showCodeMap() {
   onMap = true;
-  document.getElementById('kicker').textContent = 'How it all connects';
-  document.getElementById('title').textContent = 'From code to hardware';
-  document.getElementById('intro').textContent =
-    'Every line of GPU code runs on a specific piece of the board you just built. ' +
-    'The host code drives the CPU; the kernel and its threads run across the SMs in the die.';
-  document.getElementById('code').innerHTML = codeMap
-    .map((m) => `<div class="kit__codeline kit__codeline--map"><code>${m.line}</code><em>${m.hw}</em><span class="note">${m.note}</span></div>`)
-    .join('');
+  document.getElementById('info').innerHTML = `
+    <div class="kit__kicker">How it all connects</div>
+    <h2 class="kit__title">From code to hardware</h2>
+    <p class="kit__intro">Every line of GPU code runs on a specific piece of the board you just built.</p>
+    <div class="kit__block kit__map">${codeMap.map((m) => `<div class="kit__maprow"><code>${m.line}</code><em>${m.hw}</em><span>${m.note}</span></div>`).join('')}</div>
+    ${checksHtml([{ ok: true, text: 'Full card assembled' }, { ok: true, text: 'Code path verified end-to-end' }])}`;
   document.getElementById('count').textContent = 'Code map';
   document.getElementById('prev').disabled = false;
   document.getElementById('next').textContent = '↻ Rebuild';
-  view.reveal(buildSteps.length - 1, buildSteps); // show the finished card
+  view.reveal(buildSteps.length - 1, buildSteps);
   renderSteps();
+  document.getElementById('info').scrollTop = 0;
+}
+
+function go(i) {
+  if (i < 0) return;
+  if (i >= buildSteps.length) return showCodeMap();
+  step = i;
+  renderStage();
 }
 
 document.getElementById('steps').addEventListener('click', (e) => {
@@ -98,7 +105,7 @@ document.getElementById('steps').addEventListener('click', (e) => {
 });
 document.getElementById('prev').onclick = () => go(step - 1);
 document.getElementById('next').onclick = () => {
-  if (onMap) { step = 0; onMap = false; renderStage(); }
+  if (onMap) { step = 0; renderStage(); }
   else go(step + 1);
 };
 document.getElementById('resetBtn').onclick = () => view.resetView();
