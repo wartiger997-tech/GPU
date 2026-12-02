@@ -1924,7 +1924,134 @@ const modeling = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling];
+// ==========================================================================
+// CHAPTER 30 — Distributed training
+// ==========================================================================
+const distributed = {
+  id: 'distributed',
+  title: 'Distributed',
+  blurb: 'Data/tensor/pipeline parallel and the collectives that sync them.',
+  lessons: [
+    {
+      id: 'data-parallel',
+      title: 'Data parallel',
+      summary: 'Replicate the model, split the batch, average gradients.',
+      steps: [
+        {
+          short: 'Data parallel',
+          title: 'Same model, many shards of data',
+          body: `In <b>data parallelism</b> every GPU holds a full copy of the model and processes a
+                slice of the batch. Gradients are <b>all-reduced</b> (averaged) across GPUs each step.
+                It scales throughput almost linearly until the model no longer fits one card.`,
+          code: [
+            { t: 'all_reduce(grads) / world_size', hw: 'g0' },
+            { t: '// every GPU applies the same averaged grad', hw: 'g1' },
+          ],
+          goals: [{ text: 'All-reduce averages gradients', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('g0', -12, 0, gpu(-12, 0, { c: 'green' }) + topText(-12, 0, 16, ['GPU 0'])),
+              N('g1', 0, 0, gpu(0, 0, { c: 'blue' }) + topText(0, 0, 16, ['GPU 1'])),
+              N('g2', 12, 0, gpu(12, 0, { c: 'yellow' }) + topText(12, 0, 16, ['GPU 2'])),
+            ],
+            flows: [{ route: ['g0', 'g1'], kind: 'msg', rate: 1.2 }, { route: ['g1', 'g2'], kind: 'msg', rate: 1.2 }, { route: ['g2', 'g0'], kind: 'msg', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'tensor-parallel',
+      title: 'Tensor parallel',
+      summary: 'Split each layer’s matrices across GPUs.',
+      steps: [
+        {
+          short: 'Tensor parallel',
+          title: 'One layer, many cards',
+          body: `<b>Tensor parallelism</b> splits individual weight matrices across GPUs, so each card
+                computes part of every layer and they <b>all-reduce</b> partial results. It is essential
+                when even one layer is too big for a single card’s memory.`,
+          code: [
+            { t: '// column-split A, row-split B', hw: 'g0' },
+            { t: 'partial = A_i * B_i; all_reduce(sum)', hw: 'g1' },
+          ],
+          goals: [{ text: 'Split matrices, reduce partials', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('g0', -10, 0, gpu(-10, 0, { c: 'green', w: 6, d: 8 }) + topText(-10, 0, 16, ['A_i'])),
+              N('g1', 10, 0, gpu(10, 0, { c: 'blue', w: 6, d: 8 }) + topText(10, 0, 16, ['B_i'])),
+              N('vram', 0, 12, box(0, 12, { w: 10, d: 6, h: 5, c: 'violet' }) + topText(0, 12, 5, ['ALL-REDUCE'])),
+            ],
+            flows: [{ route: ['g0', 'vram'], kind: 'msg', rate: 1 }, { route: ['g1', 'vram'], kind: 'msg', rate: 1 }, { route: ['vram', 'g0'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 31 — Inference serving
+// ==========================================================================
+const serving = {
+  id: 'serving',
+  title: 'Inference',
+  blurb: 'Batching, KV cache and the latency/throughput trade-off.',
+  lessons: [
+    {
+      id: 'batching',
+      title: 'Batching',
+      summary: 'Group requests to fill the GPU and raise throughput.',
+      steps: [
+        {
+          short: 'Batching',
+          title: 'Utilise the whole GPU',
+          body: `A single inference barely uses the GPU. <b>Batching</b> stacks many requests into one
+                kernel launch, amortising overhead and raising throughput — at the cost of a little
+                latency while the batch fills. Dynamic batching adapts the group size to load.`,
+          code: [
+            { t: '// stack N prompts into one tensor', hw: 'die' },
+            { t: 'kernel runs batch of N in parallel', hw: 'sm' },
+          ],
+          goals: [{ text: 'Bigger batch = higher throughput', step: 0 }],
+          scene: () => {
+            const nodes = [N('die', 0, 0, gpu(0, 0, { c: 'green', w: 12, d: 10 }) + topText(0, 0, 16, ['BATCH'])), ];
+            for (let i = 0; i < 4; i++) nodes.push(N('sm', -9 + i * 6, 12, sm(-9 + i * 6, 12, { w: 4, d: 4, h: 5 })));
+            return { nodes, flows: [{ route: ['sm', 'die'], kind: 'msg', rate: 1.2 }] };
+          },
+        },
+      ],
+    },
+    {
+      id: 'kv-cache',
+      title: 'KV cache',
+      summary: 'Reuse attention keys/values across generated tokens.',
+      steps: [
+        {
+          short: 'KV cache',
+          title: 'Don’t recompute the past',
+          body: `Autoregressive generation recomputes attention over the whole prefix each token. The
+                <span class="term">KV cache</span> stores keys/values so each new token only computes
+                against cached history — trading VRAM for a huge speed-up. It is the single most
+                important optimisation in LLM serving.`,
+          code: [
+            { t: 'k, v = cache.get(past_len)', hw: 'vram' },
+            { t: 'cache.append(new_k, new_v)', hw: 'vram' },
+          ],
+          goals: [{ text: 'Cache keys/values in VRAM', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', 0, 0, vram(0, 0, { c: 'violet', h: 28 })),
+              N('die', 0, 12, gpu(0, 12, { c: 'green' }) + topText(0, 12, 16, ['ATTENTION'])),
+            ],
+            flows: [{ route: ['vram', 'die'], kind: 'write', rate: 1.3 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
