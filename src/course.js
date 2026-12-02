@@ -2303,7 +2303,134 @@ const colorOutput = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput];
+// ==========================================================================
+// CHAPTER 36 — Async & copy engines
+// ==========================================================================
+const asyncCopy = {
+  id: 'async-copy',
+  title: 'Async Copy',
+  blurb: 'DMA engines, double buffering and cp.async.',
+  lessons: [
+    {
+      id: 'copy-engine',
+      title: 'Copy engines',
+      summary: 'A dedicated DMA engine moves data off the SMs.',
+      steps: [
+        {
+          short: 'DMA',
+          title: 'Transfers without stealing SM time',
+          body: `Modern GPUs have dedicated <b>copy engines</b> that move data over PCIe/NVLink
+                independently of the SMs, so a memcpy and a kernel can run at full speed at once.
+                Async APIs let you queue the copy and overlap it with compute.`,
+          code: [
+            { t: 'cudaMemcpyAsync(d, h, n, H2D, s);', hw: 'pcie' },
+            { t: 'kernel<<<g,b,0,s2>>>(d);  // overlap', hw: 'die' },
+          ],
+          goals: [{ text: 'Copy engine ≠ SM work', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('pcie', -12, 0, box(-12, 0, { w: 6, d: 6, h: 4, c: 'yellow' }) + topText(-12, 0, 4, ['DMA'])),
+              N('die', 12, 0, gpu(12, 0, { c: 'green' }) + topText(12, 0, 16, ['SM'])),
+            ],
+            flows: [{ route: ['pcie', 'die'], kind: 'write', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'cp-async',
+      title: 'cp.async',
+      summary: 'Load the next tile while computing the current one.',
+      steps: [
+        {
+          short: 'Double buffer',
+          title: 'Prefetch with two buffers',
+          body: `Ampere’s <span class="term">cp.async</span> copies global to shared memory without
+                occupying registers. With <b>double buffering</b>, the kernel computes tile N from
+                shared while cp.async prefetches tile N+1 — hiding memory latency entirely.`,
+          code: [
+            { t: 'cp.async: gbuf[N+1] -> sbuf[next]', hw: 's1' },
+            { t: 'compute(sbuf[cur]);  // overlap', hw: 'sm' },
+          ],
+          goals: [{ text: 'Prefetch the next tile', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('s1', 0, 0, box(0, 0, { w: 12, d: 8, h: 5, c: 'yellow' }) + topText(0, 0, 5, ['SMEM x2'])),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+              N('vram', -14, 0, vram(-14, 0, { c: 'violet' })),
+            ],
+            flows: [{ route: ['vram', 's1'], kind: 'write', rate: 1 }, { route: ['s1', 'sm'], kind: 'write', rate: 1.3 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 37 — Error handling
+// ==========================================================================
+const errors = {
+  id: 'errors',
+  title: 'Errors',
+  blurb: 'cudaGetLastError, sticky errors and recovery.',
+  lessons: [
+    {
+      id: 'last-error',
+      title: 'Error codes',
+      summary: 'Always check the return of every CUDA call.',
+      steps: [
+        {
+          short: 'Check',
+          title: 'Silent failures are the worst',
+          body: `CUDA calls return an error <b>code</b>; kernels are asynchronous, so a launch “succeeds”
+                and the fault surfaces later. Wrap calls in a macro that checks the code and prints
+                cudaGetErrorString — an unchecked error becomes a sticky, confusing failure.`,
+          code: [
+            { t: 'CK(cudaMalloc(&d, n));', hw: 'die' },
+            { t: 'CK(cudaGetLastError());', hw: 'sm' },
+          ],
+          goals: [{ text: 'Check every call', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', -10, 0, gpu(-10, 0, { c: 'red' }) + topText(-10, 0, 16, ['ERR'])),
+              N('sm', 10, 0, sm(10, 0, { w: 6, d: 6, h: 8 })),
+            ],
+            flows: [{ route: ['sm', 'die'], kind: 'poison', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'sticky',
+      title: 'Sticky errors',
+      summary: 'One fault poisons the whole context until reset.',
+      steps: [
+        {
+          short: 'Sticky',
+          title: 'A context-wide poison',
+          body: `Some errors (illegal memory access, assert) are <span class="term">sticky</span>: the
+                CUDA context is corrupted and every later call fails until the process restarts. That
+                is why the first error is the real one — fix it, don’t chase the cascade.`,
+          code: [
+            { t: '// illegal address -> sticky', hw: 'vram' },
+            { t: '// all later calls fail; restart', hw: 'die' },
+          ],
+          goals: [{ text: 'First error is the root cause', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', -12, 0, vram(-12, 0, { c: 'red' })),
+              N('die', 12, 0, gpu(12, 0, { c: 'blue' }) + topText(12, 0, 16, ['DEAD'])),
+            ],
+            flows: [{ route: ['vram', 'die'], kind: 'poison', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
