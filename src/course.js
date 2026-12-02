@@ -1673,7 +1673,137 @@ const observability = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability];
+// ==========================================================================
+// CHAPTER 26 — Real-time & latency
+// ==========================================================================
+const realtime = {
+  id: 'realtime',
+  title: 'Real-time',
+  blurb: 'Frame budgets, latency pipelines and deterministic work.',
+  lessons: [
+    {
+      id: 'frame-budget',
+      title: 'Frame budget',
+      summary: '16.6 ms at 60 Hz, 6.9 ms at 144 Hz — spend it wisely.',
+      steps: [
+        {
+          short: 'Budget',
+          title: 'Every millisecond counts',
+          body: `A real-time frame has a hard <b>budget</b>: 16.6 ms at 60 fps, 6.9 ms at 144 fps. All
+                GPU work — geometry, shading, post — must fit. Exceed it and you drop frames; the
+                fix is to profile per-pass and cut or downscale the costliest stage.`,
+          code: [
+            { t: '// 60 fps -> 16.6 ms total GPU time', hw: 'die' },
+            { t: 'pass: shadow | gbuffer | shade', hw: 'sm' },
+          ],
+          goals: [{ text: 'Fit all passes in the budget', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'green', w: 12, d: 10 }) + topText(0, 0, 16, ['FRAME'])),
+              N('sm', -12, 10, sm(-12, 10, { w: 5, d: 5, h: 6 })),
+              N('vram', 12, 10, vram(12, 10, { c: 'blue' })),
+            ],
+            flows: [{ route: ['sm', 'die'], kind: 'msg', rate: 1.3 }, { route: ['vram', 'die'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'latency',
+      title: 'Latency pipeline',
+      summary: 'Click-to-photon: input, CPU, GPU, display.',
+      steps: [
+        {
+          short: 'Latency',
+          title: 'From click to photon',
+          body: `<b>Click-to-photon</b> latency spans input → CPU simulation → GPU render → scanout. Each
+                stage adds delay; buffering (double/triple) smooths throughput but adds latency. Low-latency
+                modes reduce queued frames at the cost of occasional stutter.`,
+          code: [
+            { t: 'input -> cpu -> gpu -> scanout', hw: 'pcie' },
+            { t: '// fewer buffers = lower latency', hw: 'die' },
+          ],
+          goals: [{ text: 'Cut queued frames', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('pcie', -14, 0, box(-14, 0, { w: 4, d: 5, h: 5, c: 'yellow' }) + topText(-14, 0, 5, ['CPU'])),
+              N('die', 0, 0, gpu(0, 0, { c: 'green', w: 6, d: 6 }) + topText(0, 0, 14, ['GPU'])),
+              N('vram', 14, 0, box(14, 0, { w: 4, d: 5, h: 5, c: 'blue' }) + topText(14, 0, 5, ['DISPLAY'])),
+            ],
+            flows: [{ route: ['pcie', 'die'], kind: 'msg', rate: 1.2 }, { route: ['die', 'vram'], kind: 'msg', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 27 — Security & isolation
+// ==========================================================================
+const security = {
+  id: 'security',
+  title: 'Security',
+  blurb: 'Confidential computing, context isolation and secure DMA.',
+  lessons: [
+    {
+      id: 'confidential',
+      title: 'Confidential computing',
+      summary: 'Encrypt GPU memory so even the host can’t read it.',
+      steps: [
+        {
+          short: 'Confidential',
+          title: 'Encrypted, in use',
+          body: `<b>Confidential</b> modes (e.g. H100 CC) encrypt VRAM and isolate the GPU from the
+                host CPU, so a compromised host cannot read your model or data. Keys live in the
+                GPU’s secure enclave; the CPU only sees ciphertext crossing PCIe.`,
+          code: [
+            { t: '// VRAM encrypted, host sees ciphertext', hw: 'vram' },
+            { t: 'GPU attests its confidential mode', hw: 'die' },
+          ],
+          goals: [{ text: 'Host cannot read VRAM', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', 0, 0, vram(0, 0, { c: 'violet' })),
+              N('die', 0, 12, gpu(0, 12, { c: 'green' }) + topText(0, 12, 16, ['SECURE'])),
+              N('pcie', -14, 6, box(-14, 6, { w: 4, d: 4, h: 4, c: 'red' })),
+            ],
+            flows: [{ route: ['die', 'vram'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'context-iso',
+      title: 'Context isolation',
+      summary: 'Processes and MIG instances can’t snoop each other.',
+      steps: [
+        {
+          short: 'Isolation',
+          title: 'No cross-talk',
+          body: `The GPU <b>MMU</b> and <b>MIG</b> partitions give each process or instance its own
+                isolated address space and resources. One workload cannot read another’s memory or
+                steal its SMs — the hardware enforces the boundary, not just the driver.`,
+          code: [
+            { t: '// per-context page tables', hw: 'die' },
+            { t: '// MIG: separate SMs + memory', hw: 'vram' },
+          ],
+          goals: [{ text: 'Hardware-enforced boundaries', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, board(0, 0, { w: 20, d: 12 }) + topText(0, 0, 3, ['GPU'])),
+              N('vram', -8, 0, box(-8, 0, { w: 6, d: 6, h: 6, z: 3, c: 'blue' })),
+              N('sm', 8, 0, box(8, 0, { w: 6, d: 6, h: 6, z: 3, c: 'green' })),
+            ],
+            flows: [],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
