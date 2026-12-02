@@ -1053,7 +1053,129 @@ const graphics = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics];
+// ==========================================================================
+// CHAPTER 16 — Optimization
+// ==========================================================================
+const optimization = {
+  id: 'optimization',
+  title: 'Optimization',
+  blurb: 'Instruction-level parallelism and warp shuffles that squeeze out speed.',
+  lessons: [
+    {
+      id: 'ilp',
+      title: 'ILP & unrolling',
+      summary: 'Many independent ops hide arithmetic latency.',
+      steps: [
+        {
+          short: 'ILP',
+          title: 'Keep the ALUs busy',
+          body: `A single dependent chain stalls the <b>ALU</b> waiting on each result. Running several
+                <span class="term">independent</span> accumulators (loop unrolling) gives the scheduler
+                work to interleave, hiding instruction latency and raising throughput — as long as
+                occupancy leaves enough warps to swap in.`,
+          code: [
+            { t: 'for (int j=0;j<n;j+=4) {', hw: 'sm' },
+            { t: '  a0+=x[j]; a1+=x[j+1];', hw: 'die' },
+            { t: '  a2+=x[j+2]; a3+=x[j+3];', hw: 'die' },
+          ],
+          goals: [{ text: 'Independent chains hide latency', step: 0 }],
+          scene: () => {
+            const nodes = [N('die', 0, 0, gpu(0, 0, { c: 'green', w: 10, d: 10 }) + topText(0, 0, 16, ['ALUs'])), N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 }))];
+            return { nodes, flows: [{ route: ['sm', 'die'], kind: 'msg', rate: 1.3 }] };
+          },
+        },
+      ],
+    },
+    {
+      id: 'shfl',
+      title: 'Warp shuffles',
+      summary: 'Exchange registers directly between lanes, no shared memory.',
+      steps: [
+        {
+          short: 'Shfl',
+          title: 'Talk across a warp for free',
+          body: `<b>Warp shuffle</b> (<span class="term">__shfl</span>) lets a thread read another lane’s
+                register directly — perfect for reductions without shared memory or __syncthreads(),
+                cutting latency and register pressure.`,
+          code: [
+            { t: 'for (int o=16;o;o>>=1)', hw: 'sm' },
+            { t: '  v += __shfl_down_sync(0xffffffff, v, o);', hw: 'die' },
+          ],
+          goals: [{ text: 'Shuffle avoids shared memory', step: 0 }],
+          scene: () => {
+            const nodes = [];
+            for (let i = 0; i < 8; i++) nodes.push(N('t' + i, -10 + i * 2.8, 0, thread(-10 + i * 2.8, 0, { c: 'green' })));
+            return { nodes, flows: [{ route: ['t0', 't1', 't2', 't3'], kind: 'msg', rate: 1.2 }] };
+          },
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 17 — Interconnects
+// ==========================================================================
+const interconnects = {
+  id: 'interconnects',
+  title: 'Interconnects',
+  blurb: 'PCIe generations and how the GPU talks to the rest of the system.',
+  lessons: [
+    {
+      id: 'pcie-gens',
+      title: 'PCIe generations',
+      summary: 'Each generation doubles per-lane bandwidth.',
+      steps: [
+        {
+          short: 'PCIe gens',
+          title: 'Gen3 → Gen4 → Gen5 → Gen6',
+          body: `PCIe bandwidth doubles each generation: <b>Gen3</b> ~1 GB/s per lane, <b>Gen4</b> ~2,
+                <b>Gen5</b> ~4, <b>Gen6</b> ~8 (with PAM4). A x16 Gen5 link is ~64 GB/s each way. The
+                card negotiates the highest common generation with the slot.`,
+          code: [
+            { t: '// x16 Gen5 ≈ 64 GB/s / direction', hw: 'pcie' },
+            { t: 'cudaMemcpyAsync over PCIe', hw: 'die' },
+          ],
+          goals: [{ text: 'Bandwidth doubles per gen', step: 0 }],
+          scene: () => {
+            const nodes = [N('die', 14, 0, gpu(14, 0, { c: 'green' }) + topText(14, 0, 16, ['GPU']))];
+            ['Gen3', 'Gen4', 'Gen5', 'Gen6'].forEach((g, i) => nodes.push(N('pcie', -14 + i * 6, 0, box(-14 + i * 6, 0, { w: 4, d: 6, h: 3 + i, c: ['blue', 'green', 'orange', 'violet'][i] }) + topText(-14 + i * 6, 0, 3 + i, [g]))));
+            return { nodes, flows: [{ route: ['pcie', 'die'], kind: 'msg', rate: 1.2 }] };
+          },
+        },
+      ],
+    },
+    {
+      id: 'resizable-bar',
+      title: 'Resizable BAR',
+      summary: 'Expose the whole VRAM to the CPU in one window.',
+      steps: [
+        {
+          short: 'ReBAR',
+          title: 'One big memory window',
+          body: `Normally the CPU sees VRAM through a 256 MB <b>aperture</b>. <span class="term">Resizable
+                BAR</span> (part of PCIe) exposes the entire VRAM at once, so the CPU can schedule
+                resources more efficiently — a small but real boost in some games and transfers.`,
+          code: [
+            { t: '// ReBAR: full VRAM mapped to host', hw: 'vram' },
+            { t: 'host <── PCIe ──> device', hw: 'pcie' },
+          ],
+          goals: [{ text: 'Full VRAM visible to CPU', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('pcie', 0, 0, box(0, 0, { w: 10, d: 6, h: 4, c: 'yellow' }) + topText(0, 0, 4, ['PCIe'])),
+              N('vram', 0, 12, vram(0, 12, { c: 'violet', h: 26 })),
+              N('die', -12, 0, gpu(-12, 0, { c: 'green' })),
+            ],
+            flows: [{ route: ['die', 'pcie'], kind: 'msg', rate: 1 }, { route: ['pcie', 'vram'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
