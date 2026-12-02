@@ -172,6 +172,12 @@ export function createScene(container, opts = {}) {
     isWireframe() { return wireframe; },
     setAutoRotate(v) { controls.autoRotate = v; controls.autoRotateSpeed = 1.2; },
     isAutoRotate() { return controls.autoRotate; },
+    zoom(f) {
+      const dir = camera.position.clone().sub(controls.target);
+      const len = Math.min(controls.maxDistance, Math.max(controls.minDistance, dir.length() * f));
+      dir.setLength(len);
+      camera.position.copy(controls.target).add(dir);
+    },
     snapshot() { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/png'); },
     resetView() {
       camera.position.set(34, 30, 40);

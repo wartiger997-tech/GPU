@@ -3818,7 +3818,131 @@ const containers = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign, apis, storage, virtualization, benchmarking, networking, containers];
+// ==========================================================================
+// CHAPTER 60 — Shader caches
+// ==========================================================================
+const shaderCaches = {
+  id: 'shader-caches',
+  title: 'Shader Caches',
+  blurb: 'Pipeline caches, JIT stalls and shader warm-up.',
+  lessons: [
+    {
+      id: 'pipeline-cache',
+      title: 'Pipeline cache',
+      summary: 'Save compiled shaders to skip recompilation.',
+      steps: [
+        {
+          short: 'Cache',
+          title: 'Don’t recompile every launch',
+          body: `Compiling shaders is slow. A <b>pipeline cache</b> stores the compiled binaries so the
+                next run loads them instantly. Without it, the first frame hitches for seconds while
+                the driver JITs every pipeline — the classic “shader stutter”.`,
+          code: [
+            { t: '// load cached pipeline binaries', hw: 'vram' },
+            { t: 'skip JIT on next launch', hw: 'die' },
+          ],
+          goals: [{ text: 'Cache avoids JIT hitches', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', -12, 0, vram(-12, 0, { c: 'violet' })),
+              N('die', 12, 0, gpu(12, 0, { c: 'green' }) + topText(12, 0, 16, ['PIPELINE'])),
+            ],
+            flows: [{ route: ['vram', 'die'], kind: 'write', rate: 1.1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'warmup',
+      title: 'Shader warm-up',
+      summary: 'Pre-compile during loading, not gameplay.',
+      steps: [
+        {
+          short: 'Warm-up',
+          title: 'Pay the cost up front',
+          body: `A <b>warm-up</b> pass renders hidden or offscreen objects with each pipeline during
+                loading, forcing compilation before play. It trades a longer load screen for
+                stutter-free gameplay — the standard trick in modern engines.`,
+          code: [
+            { t: '// render each pipeline once at load', hw: 'die' },
+            { t: 'no compile during gameplay', hw: 'sm' },
+          ],
+          goals: [{ text: 'Compile at load, not play', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'orange', w: 12, d: 10 }) + topText(0, 0, 16, ['WARM-UP'])),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['sm', 'die'], kind: 'msg', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 61 — GPU physics
+// ==========================================================================
+const gpuPhysics = {
+  id: 'gpu-physics',
+  title: 'GPU Physics',
+  blurb: 'Particles, collision and simulation running on the GPU.',
+  lessons: [
+    {
+      id: 'particles',
+      title: 'Particle systems',
+      summary: 'A compute shader updates millions of particles.',
+      steps: [
+        {
+          short: 'Particles',
+          title: 'One thread per particle',
+          body: `A <b>particle</b> system runs a compute shader where each thread integrates one
+                particle’s position and velocity. Millions update in parallel each frame — sparks,
+                smoke and rain that would be impossible on the CPU.`,
+          code: [
+            { t: 'p.pos += p.vel * dt;', hw: 'sm' },
+            { t: 'p.vel += gravity * dt;', hw: 'die' },
+          ],
+          goals: [{ text: 'One thread per particle', step: 0 }],
+          scene: () => {
+            const nodes = [N('die', 0, 0, gpu(0, 0, { c: 'green', w: 12, d: 10 }) + topText(0, 0, 16, ['SIM'])), ];
+            for (let i = 0; i < 6; i++) nodes.push(N('sm', -12 + i * 4.5, 12, thread(-12 + i * 4.5, 12, { c: 'yellow' })));
+            return { nodes, flows: [{ route: ['sm', 'die'], kind: 'msg', rate: 1.2 }] };
+          },
+        },
+      ],
+    },
+    {
+      id: 'collision',
+      title: 'Collision & cloth',
+      summary: 'Broad-phase then narrow-phase, in compute.',
+      steps: [
+        {
+          short: 'Collision',
+          title: 'Find overlaps, resolve them',
+          body: `GPU collision does a <b>broad-phase</b> (spatial hashing to find candidate pairs) then
+                a <b>narrow-phase</b> (exact test), both in compute shaders. Cloth and fluids use the
+                same pattern with constraints solved iteratively each frame.`,
+          code: [
+            { t: '// broad phase: hash cells', hw: 'sm' },
+            { t: '// narrow phase: resolve pairs', hw: 'die' },
+          ],
+          goals: [{ text: 'Broad then narrow phase', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('sm', -12, 0, box(-12, 0, { w: 6, d: 6, h: 6, c: 'blue' }) + topText(-12, 0, 6, ['BROAD'])),
+              N('die', 12, 0, box(12, 0, { w: 6, d: 6, h: 6, c: 'orange' }) + topText(12, 0, 6, ['NARROW'])),
+            ],
+            flows: [{ route: ['sm', 'die'], kind: 'write', rate: 1.1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign, apis, storage, virtualization, benchmarking, networking, containers, shaderCaches, gpuPhysics];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
