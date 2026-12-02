@@ -4806,7 +4806,7 @@ const mlOps = {
                 a single GEMM would underutilise the SMs.`,
           code: [
             { t: 'cublasSgemmBatched(C[], A[], B[], n)', hw: 'tc' },
-            { t: '// many heads at once', hw: 'die' },
+            { t: '// many heads at once', hw: 'tc' },
           ],
           goals: [{ text: 'Group small matmuls', step: 0 }],
           scene: () => {
