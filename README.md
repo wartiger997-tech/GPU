@@ -12,6 +12,27 @@ npm run build    # static build in dist/
 npm run preview  # serve the build
 ```
 
+## Deploy to Vercel
+
+This is a static Vite multi-page build, ready for Vercel out of the box
+(`vercel.json` is included: framework `vite`, build `npm run build`, output `dist`).
+
+1. Push this repo to GitHub/GitLab/Bitbucket.
+2. In Vercel: **Add New → Project → Import** the repo.
+3. Vercel auto-detects the settings from `vercel.json` — no changes needed. Click **Deploy**.
+
+Or from the CLI:
+
+```bash
+npm i -g vercel
+vercel        # preview deploy
+vercel --prod # production deploy
+```
+
+Pages:
+- `/` — the interactive course
+- `/kit` — the 3D GPU Kit (also reachable at `/kit.html`)
+
 ## What's inside
 
 Two apps (multi-page Vite build):
