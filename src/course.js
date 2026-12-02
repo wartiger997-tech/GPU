@@ -3078,7 +3078,7 @@ const pathTracing = {
                 accumulates radiance. Many samples per pixel average out noise into a photoreal
                 image — the offline gold standard, now real-time with RT cores and denoising.`,
           code: [
-            { t: 'for s in samples:', hw: 'die' },
+            { t: 'for s in samples:', hw: 'vram' },
             { t: '  L += trace(bounce(ray))', hw: 'rt' },
           ],
           goals: [{ text: 'Average many light paths', step: 0 }],
