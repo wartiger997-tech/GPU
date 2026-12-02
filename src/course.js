@@ -2177,7 +2177,133 @@ const pools = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools];
+// ==========================================================================
+// CHAPTER 34 — Render techniques
+// ==========================================================================
+const renderTech = {
+  id: 'render-tech',
+  title: 'Render Tech',
+  blurb: 'Deferred shading, bindless and the modern frame.',
+  lessons: [
+    {
+      id: 'deferred',
+      title: 'Deferred shading',
+      summary: 'Write G-buffer first, light once per pixel.',
+      steps: [
+        {
+          short: 'Deferred',
+          title: 'Decouple geometry from lighting',
+          body: `In <b>deferred</b> rendering, a geometry pass writes a <b>G-buffer</b> (normal,
+                depth, albedo); a lighting pass then shades each pixel once, however many lights
+                there are. It scales to thousands of lights but uses more VRAM bandwidth.`,
+          code: [
+            { t: 'pass1: gbuf = {normal, albedo, depth}', hw: 'vram' },
+            { t: 'pass2: shade(gbuf, lights)', hw: 'sm' },
+          ],
+          goals: [{ text: 'Shade once per pixel', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', 0, 0, box(0, 0, { w: 14, d: 8, h: 6, c: 'violet' }) + topText(0, 0, 6, ['G-BUFFER'])),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 }) + topText(0, 12, 6, ['LIGHT'])),
+            ],
+            flows: [{ route: ['vram', 'sm'], kind: 'write', rate: 1.1 }, { route: ['sm', 'vram'], kind: 'msg', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'bindless',
+      title: 'Bindless resources',
+      summary: 'Index textures/buffers by id, no rebinding.',
+      steps: [
+        {
+          short: 'Bindless',
+          title: 'One descriptor heap',
+          body: `Traditional APIs rebind a texture per draw. <b>Bindless</b> puts all resources in a big
+                descriptor heap and shaders index them by integer id — fewer driver calls, CPU
+                overhead drops, and the GPU stays fed.`,
+          code: [
+            { t: 'tex = heap[id];  // bindless index', hw: 'vram' },
+            { t: 'sample(tex, uv)', hw: 'sm' },
+          ],
+          goals: [{ text: 'Index resources, skip rebinding', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', -12, 0, vram(-12, 0, { c: 'blue' })),
+              N('sm', 12, 0, sm(12, 0, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['vram', 'sm'], kind: 'write', rate: 1.3 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 35 — Color & output
+// ==========================================================================
+const colorOutput = {
+  id: 'color-output',
+  title: 'Color & Output',
+  blurb: 'Gamma, HDR, tone mapping and getting pixels to the display.',
+  lessons: [
+    {
+      id: 'gamma',
+      title: 'Gamma & linear',
+      summary: 'Light adds in linear space, displays in sRGB.',
+      steps: [
+        {
+          short: 'Gamma',
+          title: 'Do the math in the right space',
+          body: `Lighting is physically correct in <b>linear</b> space, but monitors are <b>sRGB</b>
+                (gamma ~2.2). Convert textures to linear on read, light, then encode back to sRGB —
+                skipping this makes lighting look wrong and washed out.`,
+          code: [
+            { t: 'lin = srgb_to_linear(tex);', hw: 'vram' },
+            { t: 'out = linear_to_srgb(lin);', hw: 'sm' },
+          ],
+          goals: [{ text: 'Linear light, sRGB display', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', -12, 0, box(-12, 0, { w: 5, d: 5, h: 6, c: 'blue' }) + topText(-12, 0, 6, ['sRGB'])),
+              N('sm', 12, 0, box(12, 0, { w: 5, d: 5, h: 6, c: 'green' }) + topText(12, 0, 6, ['LINEAR'])),
+            ],
+            flows: [{ route: ['vram', 'sm'], kind: 'write', rate: 1.1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'tonemap',
+      title: 'HDR & tone mapping',
+      summary: 'Compress a huge range into 8-bit output.',
+      steps: [
+        {
+          short: 'Tone map',
+          title: 'Fit HDR into a screen',
+          body: `An <b>HDR</b> pipeline keeps colour in a wide range (values > 1). <b>Tone mapping</b>
+                compresses that into the display’s 0–1 range with a curve (ACES, Reinhard), preserving
+                highlight detail that plain clipping would lose.`,
+          code: [
+            { t: 'hdr = render();  // values > 1', hw: 'vram' },
+            { t: 'ldr = aces(hdr);   // tone map', hw: 'sm' },
+          ],
+          goals: [{ text: 'Compress HDR to LDR', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', -12, 0, box(-12, 0, { w: 5, d: 5, h: 6, c: 'orange' }) + topText(-12, 0, 6, ['HDR'])),
+              N('sm', 12, 0, box(12, 0, { w: 5, d: 5, h: 6, c: 'green' }) + topText(12, 0, 6, ['LDR'])),
+            ],
+            flows: [{ route: ['vram', 'sm'], kind: 'write', rate: 1.1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
