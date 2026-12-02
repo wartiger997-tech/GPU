@@ -788,7 +788,140 @@ const memoryDeep = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep];
+// ==========================================================================
+// CHAPTER 12 — Multi-GPU
+// ==========================================================================
+const multiGpu = {
+  id: 'multi-gpu',
+  title: 'Multi-GPU',
+  blurb: 'NVLink, NVSwitch and how to split a model across cards.',
+  lessons: [
+    {
+      id: 'nvlink',
+      title: 'NVLink & NVSwitch',
+      summary: '900 GB/s between GPUs, far above PCIe.',
+      steps: [
+        {
+          short: 'NVLink',
+          title: 'A fast mesh between cards',
+          body: `<span class="term">NVLink</span> joins GPUs directly (up to ~900 GB/s); <b>NVSwitch</b> makes
+                it all-to-all so any GPU reaches any other at full rate. This is why multi-GPU training
+                can exchange tensors without bottlenecking on the PCIe bus to the CPU.`,
+          code: [
+            { t: 'cudaMemcpyPeerAsync(d1, g1, d2, g2, s);', hw: 'g0' },
+            { t: '// g0 <── NVLink ──> g1', hw: 'g1' },
+          ],
+          goals: [{ text: 'NVLink ≫ PCIe between GPUs', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('g0', -10, 0, gpu(-10, 0, { c: 'green' }) + topText(-10, 0, 16, ['GPU 0'])),
+              N('g1', 10, 0, gpu(10, 0, { c: 'green' }) + topText(10, 0, 16, ['GPU 1'])),
+              N('sw', 0, 12, box(0, 12, { w: 8, d: 6, h: 5, c: 'violet' }) + topText(0, 12, 5, ['NVSWITCH'])),
+            ],
+            flows: [{ route: ['g0', 'sw'], kind: 'msg', rate: 1.3 }, { route: ['sw', 'g1'], kind: 'msg', rate: 1.3 }, { route: ['g1', 'g0'], kind: 'msg', rate: 1.1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'model-parallel',
+      title: 'Model parallelism',
+      summary: 'Split layers across GPUs when one card can’t hold the model.',
+      steps: [
+        {
+          short: 'Split',
+          title: 'Different layers, different cards',
+          body: `When a model is too big for one GPU, <span class="term">model (pipeline) parallelism</span>
+                puts different layers on different cards and streams activations between them. The
+                trade-off is pipeline bubbles and communication; tensor parallelism splits each layer instead.`,
+          code: [
+            { t: '// GPU0: layers 0..15', hw: 'g0' },
+            { t: '// GPU1: layers 16..31', hw: 'g1' },
+            { t: 'x = layer(x);  // hand off across link', hw: 'g0' },
+          ],
+          goals: [{ text: 'Layers split across cards', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('g0', -12, 0, gpu(-12, 0, { c: 'blue' }) + topText(-12, 0, 16, ['LAYERS 0-15'])),
+              N('g1', 0, 0, gpu(0, 0, { c: 'green' }) + topText(0, 0, 16, ['16-31'])),
+              N('g2', 12, 0, gpu(12, 0, { c: 'yellow' }) + topText(12, 0, 16, ['32-47'])),
+            ],
+            flows: [{ route: ['g0', 'g1'], kind: 'msg', rate: 1 }, { route: ['g1', 'g2'], kind: 'msg', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 13 — Tensor cores
+// ==========================================================================
+const tensorCores = {
+  id: 'tensor-cores',
+  title: 'Tensor Cores',
+  blurb: 'The WMMA API and structured sparsity that drive AI.',
+  lessons: [
+    {
+      id: 'wmma',
+      title: 'The WMMA API',
+      summary: 'Matrix-multiply-accumulate as a warp instruction.',
+      steps: [
+        {
+          short: 'WMMA',
+          title: 'Fragments, load, mma, store',
+          body: `The <span class="term">WMMA</span> (Warp-level Matrix Multiply-Accumulate) API exposes
+                tensor cores: declare <b>fragments</b>, load tiles, call <b>mma_sync</b>, store the
+                accumulator. A whole 16×16×16 matmul happens in one warp instruction — the engine of
+                modern deep-learning performance.`,
+          code: [
+            { t: 'wmma::fragment<matrix_a,16,16,16,half> a;', hw: 'tc' },
+            { t: 'wmma::load_matrix_sync(a, A, 16);', hw: 's1' },
+            { t: 'wmma::mma_sync(c, a, b, c);', hw: 'tc' },
+            { t: 'wmma::store_matrix_sync(C, c, 16);', hw: 'vram' },
+          ],
+          goals: [{ text: 'One warp op = one matmul tile', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('tc', 0, 0, gpu(0, 0, { c: 'green', w: 10, d: 10 }) + topText(0, 0, 16, ['TENSOR CORE'])),
+              N('s1', -12, 8, box(-12, 8, { w: 4, d: 4, h: 5, c: 'yellow' })),
+              N('vram', 12, 8, vram(12, 8, { c: 'violet' })),
+            ],
+            flows: [{ route: ['s1', 'tc'], kind: 'write', rate: 1.2 }, { route: ['tc', 'vram'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'sparsity',
+      title: 'Structured sparsity',
+      summary: 'Skip zeros to double tensor-core throughput.',
+      steps: [
+        {
+          short: 'Sparsity',
+          title: '2:4 zeros, twice as fast',
+          body: `Ampere+ tensor cores support <span class="term">structured sparsity</span>: in every group of
+                four weights, two are zero. The hardware compresses and skips them, roughly doubling
+                effective throughput — provided the model is pruned to the 2:4 pattern.`,
+          code: [
+            { t: '// 2:4 pattern: two zeros per four', hw: 'tc' },
+            { t: 'w[0..3] = {a, 0, b, 0};  // compressed', hw: 'tc' },
+          ],
+          goals: [{ text: '2:4 sparsity ≈ 2× throughput', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('tc', 0, 0, gpu(0, 0, { c: 'orange', w: 10, d: 10 }) + topText(0, 0, 16, ['SPARSE TC'])),
+              N('vram', 0, 12, vram(0, 12, { c: 'blue' })),
+            ],
+            flows: [{ route: ['vram', 'tc'], kind: 'write', rate: 1.4 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
