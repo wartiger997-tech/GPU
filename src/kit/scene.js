@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 export function createScene(container, opts = {}) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -171,6 +171,7 @@ export function createScene(container, opts = {}) {
     isWireframe() { return wireframe; },
     setAutoRotate(v) { controls.autoRotate = v; controls.autoRotateSpeed = 1.2; },
     isAutoRotate() { return controls.autoRotate; },
+    snapshot() { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/png'); },
     resetView() {
       camera.position.set(34, 30, 40);
       controls.target.set(0, 2, 0);

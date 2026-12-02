@@ -3561,7 +3561,135 @@ const storage = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign, apis, storage];
+// ==========================================================================
+// CHAPTER 56 — Virtualization
+// ==========================================================================
+const virtualization = {
+  id: 'virtualization',
+  title: 'Virtualization',
+  blurb: 'vGPU, SR-IOV and sharing one card across VMs.',
+  lessons: [
+    {
+      id: 'vgpu',
+      title: 'vGPU',
+      summary: 'Time-slice a physical GPU across virtual machines.',
+      steps: [
+        {
+          short: 'vGPU',
+          title: 'A GPU per VM',
+          body: `A <b>vGPU</b> (mediated device) lets a hypervisor share one physical GPU across VMs
+                by time-slicing it, giving each VM a virtual GPU with its own driver and framebuffer.
+                It is the backbone of cloud graphics and virtual desktops.`,
+          code: [
+            { t: '// hypervisor mediates the GPU', hw: 'die' },
+            { t: 'VM0 | VM1 | VM2 time-sliced', hw: 'vram' },
+          ],
+          goals: [{ text: 'Time-sliced across VMs', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'green', w: 12, d: 10 }) + topText(0, 0, 16, ['vGPU'])),
+              N('vram', -12, 12, box(-12, 12, { w: 4, d: 4, h: 4, c: 'blue' })),
+              N('sm', 12, 12, box(12, 12, { w: 4, d: 4, h: 4, c: 'orange' })),
+            ],
+            flows: [{ route: ['vram', 'die'], kind: 'msg', rate: 1 }, { route: ['die', 'sm'], kind: 'msg', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'sr-iov',
+      title: 'SR-IOV',
+      summary: 'Hardware virtual functions bypass the hypervisor.',
+      steps: [
+        {
+          short: 'SR-IOV',
+          title: 'Near-native, per VM',
+          body: `With <b>SR-IOV</b>, the device exposes virtual functions (VFs) assigned directly to
+                VMs, so they talk to the hardware with near-native performance and a real hardware
+                boundary — stronger isolation than pure time-slicing.`,
+          code: [
+            { t: '// VF assigned to a VM', hw: 'pcie' },
+            { t: 'near-native, isolated', hw: 'die' },
+          ],
+          goals: [{ text: 'VFs bypass the host', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('pcie', 0, 0, board(0, 0, { w: 20, d: 10 }) + topText(0, 0, 3, ['SR-IOV'])),
+              N('die', -8, 0, box(-8, 0, { w: 5, d: 5, h: 5, z: 3, c: 'green' })),
+              N('vram', 8, 0, box(8, 0, { w: 5, d: 5, h: 5, z: 3, c: 'blue' })),
+            ],
+            flows: [],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 57 — Benchmarking
+// ==========================================================================
+const benchmarking = {
+  id: 'benchmarking',
+  title: 'Benchmarking',
+  blurb: 'Measure peak vs sustained, and read results honestly.',
+  lessons: [
+    {
+      id: 'peak',
+      title: 'Peak vs sustained',
+      summary: 'The spec sheet is a ceiling, not a promise.',
+      steps: [
+        {
+          short: 'Sustained',
+          title: 'What you actually get',
+          body: `The <b>peak</b> FLOPS on the box assumes perfect utilisation at boost. Real workloads
+                hit <b>sustained</b> numbers far lower once power, thermals and memory limits bite.
+                Always benchmark your own kernel, not the spec sheet.`,
+          code: [
+            { t: '// measure sustained, not peak', hw: 'die' },
+            { t: 'time kernel over many iters', hw: 'sm' },
+          ],
+          goals: [{ text: 'Sustained < peak', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', -10, 0, gpu(-10, 0, { c: 'red' }) + topText(-10, 0, 16, ['PEAK'])),
+              N('sm', 10, 0, sm(10, 0, { w: 8, d: 8, h: 6 }) + topText(10, 0, 6, ['SUSTAINED'])),
+            ],
+            flows: [{ route: ['die', 'sm'], kind: 'msg', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'warmup',
+      title: 'Warm-up & clocks',
+      summary: 'Cold clocks and boost make the first run misleading.',
+      steps: [
+        {
+          short: 'Warm-up',
+          title: 'Let the card settle',
+          body: `The first iterations run at low clocks while the card ramps boost, so timing them
+                understates performance. <b>Warm up</b> for a second, then time a steady-state loop —
+                and log clocks to be sure they did not throttle.`,
+          code: [
+            { t: 'warmup(); // ramp clocks', hw: 'die' },
+            { t: 'time(steady loop); log clocks', hw: 'vrm' },
+          ],
+          goals: [{ text: 'Warm up, then measure', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vrm', -12, 0, box(-12, 0, { w: 5, d: 5, h: 5, c: 'orange' }) + topText(-12, 0, 5, ['CLOCK'])),
+              N('die', 12, 0, gpu(12, 0, { c: 'green' }) + topText(12, 0, 16, ['BENCH'])),
+            ],
+            flows: [{ route: ['vrm', 'die'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign, apis, storage, virtualization, benchmarking];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a

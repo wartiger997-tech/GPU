@@ -19,6 +19,7 @@ app.innerHTML = `
         <button class="btn" id="runBtn">▶ Run</button>
         <button class="btn" id="wireBtn">Wireframe</button>
         <button class="btn" id="spinBtn">Spin</button>
+        <button class="btn" id="snapBtn">Snapshot</button>
         <button class="btn" id="explodeBtn">Explode</button>
         <button class="btn" id="viewBtn">Top view</button>
         <button class="btn" id="resetBtn">Reset view</button>
@@ -146,6 +147,12 @@ document.getElementById('spinBtn').onclick = (e) => {
   const on = !view.isAutoRotate();
   view.setAutoRotate(on);
   e.currentTarget.textContent = on ? 'Stop spin' : 'Spin';
+};
+document.getElementById('snapBtn').onclick = () => {
+  const url = view.snapshot();
+  const a = document.createElement('a');
+  a.href = url; a.download = 'gpu-kit-' + (buildSteps[step]?.id || 'map') + '.png';
+  a.click();
 };
 
 function updatePartCount() {
