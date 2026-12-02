@@ -4695,7 +4695,132 @@ const uiRender = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign, apis, storage, virtualization, benchmarking, networking, containers, shaderCaches, gpuPhysics, volumetrics, procedural, assetFormats, goldenTests, alignment, divergence, rasterRules, blending, texComp, meshComp, textRendering, uiRender];
+// ==========================================================================
+// CHAPTER 74 — Image processing
+// ==========================================================================
+const imageProc = {
+  id: 'image-processing',
+  title: 'Image Proc',
+  blurb: 'Convolution and separable filters on the GPU.',
+  lessons: [
+    {
+      id: 'convolution',
+      title: 'Convolution',
+      summary: 'A kernel slides over every pixel in parallel.',
+      steps: [
+        {
+          short: 'Convolve',
+          title: 'One thread per output pixel',
+          body: `A <b>convolution</b> applies a small kernel (blur, sharpen, edge) to every pixel. Each
+                thread computes one output from its neighbours — embarrassingly parallel, the bread
+                and butter of image filters and the first layer of a CNN.`,
+          code: [
+            { t: 'sum = Σ kernel[k]*img[i+k]', hw: 'sm' },
+            { t: 'out[i] = sum', hw: 'die' },
+          ],
+          goals: [{ text: 'One thread per pixel', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', -12, 0, box(-12, 0, { w: 6, d: 6, h: 5, c: 'blue' }) + topText(-12, 0, 5, ['IMG'])),
+              N('sm', 12, 0, sm(12, 0, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['die', 'sm'], kind: 'write', rate: 1.1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'separable',
+      title: 'Separable filters',
+      summary: 'Split a 2D kernel into two 1D passes.',
+      steps: [
+        {
+          short: 'Separable',
+          title: 'O(n) instead of O(n²)',
+          body: `A separable kernel (Gaussian, box) factors into horizontal + vertical 1D passes. A
+                13×13 blur becomes two 13-tap passes — far fewer reads and math, a classic GPU
+                optimisation for blurs and bloom.`,
+          code: [
+            { t: 'tmp = blurH(img);  // horizontal', hw: 'sm' },
+            { t: 'out = blurV(tmp);  // vertical', hw: 'die' },
+          ],
+          goals: [{ text: 'Two 1D passes', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('sm', -12, 0, box(-12, 0, { w: 5, d: 5, h: 5, c: 'green' }) + topText(-12, 0, 5, ['H'])),
+              N('die', 12, 0, box(12, 0, { w: 5, d: 5, h: 5, c: 'orange' }) + topText(12, 0, 5, ['V'])),
+            ],
+            flows: [{ route: ['sm', 'die'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 75 — ML operations
+// ==========================================================================
+const mlOps = {
+  id: 'ml-ops',
+  title: 'ML Ops',
+  blurb: 'GEMM and batched math — the core of deep learning.',
+  lessons: [
+    {
+      id: 'gemm',
+      title: 'GEMM',
+      summary: 'General matrix multiply: C = A·B.',
+      steps: [
+        {
+          short: 'GEMM',
+          title: 'The one op that matters',
+          body: `<b>GEMM</b> (general matrix multiply) dominates deep learning — every dense layer is
+                one. Highly tuned, tiled, tensor-core GEMM is why GPUs train networks; libraries
+                like cuBLAS squeeze out most of the peak FLOPS here.`,
+          code: [
+            { t: 'cublasSgemm(C, A, B, M, N, K)', hw: 'tc' },
+            { t: '// tiled + tensor cores', hw: 'die' },
+          ],
+          goals: [{ text: 'One GEMM per layer', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('tc', 0, 0, gpu(0, 0, { c: 'green', w: 12, d: 10 }) + topText(0, 0, 16, ['GEMM'])),
+              N('die', -14, 10, box(-14, 10, { w: 4, d: 4, h: 4, c: 'blue' })),
+              N('vram', 14, 10, box(14, 10, { w: 4, d: 4, h: 4, c: 'violet' })),
+            ],
+            flows: [{ route: ['die', 'tc'], kind: 'write', rate: 1 }, { route: ['tc', 'vram'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'batched',
+      title: 'Batched GEMM',
+      summary: 'Many small matmuls at once keep the GPU full.',
+      steps: [
+        {
+          short: 'Batched',
+          title: 'Small ops, grouped',
+          body: `A <b>batched</b> GEMM runs many independent matmuls in one call, filling the GPU when
+                each is too small alone — common in attention heads and small-batch inference where
+                a single GEMM would underutilise the SMs.`,
+          code: [
+            { t: 'cublasSgemmBatched(C[], A[], B[], n)', hw: 'tc' },
+            { t: '// many heads at once', hw: 'die' },
+          ],
+          goals: [{ text: 'Group small matmuls', step: 0 }],
+          scene: () => {
+            const nodes = [N('tc', 0, 0, gpu(0, 0, { c: 'orange', w: 12, d: 10 }) + topText(0, 0, 16, ['BATCHED'])), ];
+            for (let i = 0; i < 4; i++) nodes.push(N('vram', -12 + i * 8, 12, box(-12 + i * 8, 12, { w: 4, d: 4, h: 4, c: 'violet' })));
+            return { nodes, flows: [{ route: ['vram', 'tc'], kind: 'write', rate: 1.2 }] };
+          },
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign, apis, storage, virtualization, benchmarking, networking, containers, shaderCaches, gpuPhysics, volumetrics, procedural, assetFormats, goldenTests, alignment, divergence, rasterRules, blending, texComp, meshComp, textRendering, uiRender, imageProc, mlOps];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a

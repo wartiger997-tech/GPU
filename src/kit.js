@@ -42,6 +42,7 @@ app.innerHTML = `
         <section class="kit__info" id="info"></section>
         <div class="kit__nav">
           <button class="btn" id="prev">← Back</button>
+          <input class="kit__scrub" id="scrub" type="range" min="0" max="${buildSteps.length - 1}" value="0" aria-label="Build step" />
           <span class="kit__count" id="count"></span>
           <button class="btn btn--primary" id="next">Next →</button>
         </div>
@@ -89,6 +90,7 @@ function renderStage() {
     ${code ? `<div class="kit__block"><h3>Code → hardware</h3><div class="kit__code">${code}</div></div>` : ''}
     ${s.checks ? checksHtml(s.checks) : ''}`;
   document.getElementById('count').textContent = `${step + 1} / ${buildSteps.length}`;
+  const scrub = document.getElementById('scrub'); if (scrub) scrub.value = step;
   document.getElementById('prev').disabled = step === 0;
   document.getElementById('next').textContent = step === buildSteps.length - 1 ? 'Code map →' : 'Next →';
   view.reveal(step, buildSteps);
@@ -128,9 +130,10 @@ document.getElementById('steps').addEventListener('click', (e) => {
 });
 document.getElementById('prev').onclick = () => go(step - 1);
 document.getElementById('next').onclick = () => {
-  if (onMap) { step = 0; renderStage(); }
+  if (onMap) { step = 0; onMap = false; renderStage(); }
   else go(step + 1);
 };
+document.getElementById('scrub').addEventListener('input', (e) => go(+e.target.value));
 document.getElementById('resetBtn').onclick = () => view.resetView();
 document.getElementById('fitBtn').onclick = () => view.fit();
 const VIEWS = ['iso', 'front', 'side', 'top'];

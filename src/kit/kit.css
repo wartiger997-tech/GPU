@@ -136,6 +136,7 @@ code { font-family: ui-monospace, Menlo, monospace; }
   display: flex; align-items: center; gap: 12px;
 }
 .kit__count { flex: 1; text-align: center; color: var(--muted); font-size: 13px; }
+.kit__scrub { flex: 1; min-width: 80px; accent-color: var(--accent); }
 
 @media (max-width: 1100px) {
   .kit__body { grid-template-columns: 200px 1fr; }
