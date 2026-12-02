@@ -4194,7 +4194,131 @@ const goldenTests = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign, apis, storage, virtualization, benchmarking, networking, containers, shaderCaches, gpuPhysics, volumetrics, procedural, assetFormats, goldenTests];
+// ==========================================================================
+// CHAPTER 66 — Alignment
+// ==========================================================================
+const alignment = {
+  id: 'alignment',
+  title: 'Alignment',
+  blurb: 'Structure padding and the 128-byte transaction rule.',
+  lessons: [
+    {
+      id: 'struct-pad',
+      title: 'Structure padding',
+      summary: 'Compilers pad structs to satisfy alignment.',
+      steps: [
+        {
+          short: 'Padding',
+          title: 'Order your members',
+          body: `A struct’s size is padded so each member is <b>aligned</b> to its size. Put the largest
+                members first to minimise padding — a badly ordered struct can be half wasted space,
+                inflating every array of it and the memory bandwidth to read it.`,
+          code: [
+            { t: 'struct { float a; double b; } // padded', hw: 'vram' },
+            { t: 'struct { double b; float a; } // tight', hw: 'sm' },
+          ],
+          goals: [{ text: 'Largest members first', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', -12, 0, box(-12, 0, { w: 6, d: 6, h: 6, c: 'red' }) + topText(-12, 0, 6, ['PADDED'])),
+              N('sm', 12, 0, box(12, 0, { w: 6, d: 6, h: 4, c: 'green' }) + topText(12, 0, 4, ['TIGHT'])),
+            ],
+            flows: [{ route: ['vram', 'sm'], kind: 'msg', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: '128b',
+      title: '128-byte lines',
+      summary: 'Memory is fetched in 32×4-byte sectors.',
+      steps: [
+        {
+          short: '128B',
+          title: 'One transaction, 128 bytes',
+          body: `The GPU moves memory in <b>128-byte cache lines</b> (four 32-byte sectors). Align data
+                to 128 bytes and access it contiguously so a warp’s reads coalesce into the fewest
+                transactions — the single biggest memory optimisation.`,
+          code: [
+            { t: 'alignas(128) float buf[N];', hw: 'vram' },
+            { t: '// warp reads 128B in one go', hw: 'sm' },
+          ],
+          goals: [{ text: 'Align to 128 bytes', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', 0, 0, box(0, 0, { w: 14, d: 6, h: 4, c: 'violet' }) + topText(0, 0, 4, ['128B LINE'])),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['vram', 'sm'], kind: 'write', rate: 1.3 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 67 — Divergence
+// ==========================================================================
+const divergence = {
+  id: 'divergence',
+  title: 'Divergence',
+  blurb: 'When a warp takes different branches, it serialises.',
+  lessons: [
+    {
+      id: 'branch-div',
+      title: 'Branch divergence',
+      summary: 'A warp runs both sides of an if, one at a time.',
+      steps: [
+        {
+          short: 'Divergence',
+          title: 'One path at a time',
+          body: `If threads in a warp take different <b>branches</b>, the warp executes each path with
+                the others masked off — <span class="term">divergence</span>. Keep branches
+                warp-uniform (all threads agree) or move the branch to warp granularity to avoid it.`,
+          code: [
+            { t: 'if (tid % 2) a(); else b(); // diverges', hw: 'sm' },
+            { t: 'if (warp_id % 2) a(); else b(); // uniform', hw: 'die' },
+          ],
+          goals: [{ text: 'Keep branches warp-uniform', step: 0 }],
+          scene: () => {
+            const nodes = [N('die', 0, 0, gpu(0, 0, { c: 'red', w: 10, d: 10 }) + topText(0, 0, 16, ['DIVERGE']))];
+            for (let i = 0; i < 8; i++) nodes.push(N('sm', -10 + i * 2.8, 12, thread(-10 + i * 2.8, 12, { c: i % 2 ? 'green' : 'yellow' })));
+            return { nodes, flows: [{ route: ['sm', 'die'], kind: 'poison', rate: 1.1 }] };
+          },
+        },
+      ],
+    },
+    {
+      id: 'reconverge',
+      title: 'Reconvergence',
+      summary: 'The warp waits at the merge point.',
+      steps: [
+        {
+          short: 'Merge',
+          title: 'Meet again after the branch',
+          body: `After a divergent branch the warp <b>reconverges</b> at the merge point, waiting for the
+                slowest lane. Deeply nested divergence delays that merge, so flatten branches and keep
+                the “fat” path short to limit the wait.`,
+          code: [
+            { t: 'if (c) { ... } // reconverge here', hw: 'die' },
+            { t: '// warp waits for slowest lane', hw: 'sm' },
+          ],
+          goals: [{ text: 'Flatten to reconverge fast', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, box(0, 0, { w: 10, d: 10, h: 6, c: 'orange' }) + topText(0, 0, 6, ['MERGE'])),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['sm', 'die'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign, apis, storage, virtualization, benchmarking, networking, containers, shaderCaches, gpuPhysics, volumetrics, procedural, assetFormats, goldenTests, alignment, divergence];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a

@@ -66,6 +66,7 @@ export function createScene(container, opts = {}) {
   let wireframe = false;
   let curUpto = 0, curSteps = [];
   const allMeshes = [];
+  let hovered = null;
 
   // click-to-pick: jump to the step a clicked part belongs to
   const raycaster = new THREE.Raycaster();
@@ -81,6 +82,15 @@ export function createScene(container, opts = {}) {
       while (o && o.userData.step == null) o = o.parent;
       if (o && opts.onPick) opts.onPick(o.userData.step);
     }
+  });
+  renderer.domElement.addEventListener('pointermove', (ev) => {
+    const r = renderer.domElement.getBoundingClientRect();
+    pointer.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
+    pointer.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(root.children, true);
+    hovered = hits.length ? hits[0].object : null;
+    renderer.domElement.style.cursor = hovered ? 'pointer' : 'grab';
   });
 
   // ---- part factory -------------------------------------------------------
@@ -205,6 +215,8 @@ export function createScene(container, opts = {}) {
           const wave = Math.sin(t - i * 0.5);
           allMeshes[i].material.emissiveIntensity = 0.25 + 0.35 * (wave * 0.5 + 0.5);
         }
+      } else {
+        for (const o of allMeshes) o.material.emissiveIntensity = (o === hovered) ? 0.6 : 0;
       }
       // grow-in animation for freshly added parts
       for (const c of root.children) {
