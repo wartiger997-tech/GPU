@@ -1420,7 +1420,131 @@ const powerThermal = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal];
+// ==========================================================================
+// CHAPTER 22 — Testing & verification
+// ==========================================================================
+const testing = {
+  id: 'testing',
+  title: 'Testing',
+  blurb: 'Correctness checks, determinism and stress tests for kernels.',
+  lessons: [
+    {
+      id: 'correctness',
+      title: 'Correctness checks',
+      summary: 'Compare GPU output against a CPU reference.',
+      steps: [
+        {
+          short: 'Reference',
+          title: 'Trust, but verify',
+          body: `The simplest test: compute the same result on the <b>CPU</b> and the <b>GPU</b> and
+                compare within a tolerance. Because floating-point add order differs, compare with a
+                relative epsilon, not exact equality — a classic source of false failures.`,
+          code: [
+            { t: 'cpu_ref(...); kernel<<<g,b>>>(d);', hw: 'die' },
+            { t: 'assert(fabs(gpu-cpu) < eps*max);', hw: 'vram' },
+          ],
+          goals: [{ text: 'Compare with a tolerance', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', -12, 0, gpu(-12, 0, { c: 'green' }) + topText(-12, 0, 16, ['GPU'])),
+              N('vram', 12, 0, gpu(12, 0, { c: 'blue' }) + topText(12, 0, 16, ['CPU REF'])),
+            ],
+            flows: [{ route: ['die', 'vram'], kind: 'msg', rate: 1.1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'stress',
+      title: 'Stress & soak',
+      summary: 'Run under load to catch thermal and memory errors.',
+      steps: [
+        {
+          short: 'Soak',
+          title: 'Hours under full load',
+          body: `A <b>soak test</b> runs the card at full tilt for hours while logging temperature,
+                clock and error counters. It surfaces memory faults, unstable overclocks and cooler
+                problems that a quick run never shows.`,
+          code: [
+            { t: 'gpu-burn 3600   # 1 h full-load soak', hw: 'die' },
+            { t: 'nvidia-smi -q -d TEMPERATURE,ECC', hw: 'vram' },
+          ],
+          goals: [{ text: 'Log temp + ECC over hours', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'red' }) + topText(0, 0, 16, ['LOAD'])),
+              N('vram', 12, 10, vram(12, 10, { c: 'orange' })),
+              N('sm', -12, 10, sm(-12, 10, { w: 6, d: 6, h: 8 })),
+            ],
+            flows: [{ route: ['sm', 'die'], kind: 'write', rate: 1.3 }, { route: ['die', 'vram'], kind: 'mine', rate: 0.9 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 23 — Emerging hardware
+// ==========================================================================
+const emerging = {
+  id: 'emerging',
+  title: 'Emerging HW',
+  blurb: 'Chiplets, HBM3e and the road beyond monolithic dies.',
+  lessons: [
+    {
+      id: 'chiplets',
+      title: 'Chiplets',
+      summary: 'Many small dies beat one giant reticle-limited die.',
+      steps: [
+        {
+          short: 'Chiplets',
+          title: 'Break the reticle limit',
+          body: `Lithography caps a die at ~<b>858 mm²</b> (the reticle limit). <span class="term">Chiplets</span>
+                split a big GPU into smaller dies joined by a fast <b>interposer</b> (e.g. Infinity
+                Fabric), improving yield and scaling — the direction AMD and Intel are taking.`,
+          code: [
+            { t: '// two compute chiplets + I/O die', hw: 'die' },
+            { t: '// linked by an interposer', hw: 'pcie' },
+          ],
+          goals: [{ text: 'Small dies, high yield', step: 0 }],
+          scene: () => {
+            const nodes = [N('pcie', 0, 0, board(0, 0, { w: 22, d: 12 }) + topText(0, 0, 3, ['INTERPOSER']))];
+            nodes.push(N('die', -7, 0, gpu(-7, 0, { c: 'green', w: 6, d: 8, h: 5, z: 3 })));
+            nodes.push(N('die', 7, 0, gpu(7, 0, { c: 'blue', w: 6, d: 8, h: 5, z: 3 })));
+            return { nodes, flows: [{ route: ['die', 'pcie'], kind: 'msg', rate: 1 }, { route: ['pcie', 'die'], kind: 'msg', rate: 1 }] };
+          },
+        },
+      ],
+    },
+    {
+      id: 'hbm3e',
+      title: 'HBM3e & stacks',
+      summary: 'Stacked DRAM with a silicon interposer for huge bandwidth.',
+      steps: [
+        {
+          short: 'HBM',
+          title: 'Stack DRAM, widen the bus',
+          body: `<b>HBM</b> stacks DRAM dies vertically with through-silicon vias and sits beside the
+                GPU on an interposer, giving a 1024-bit+ bus at low power. <b>HBM3e</b> pushes ~1.2 TB/s
+                per stack — why AI accelerators pair big GPUs with HBM rather than GDDR.`,
+          code: [
+            { t: '// HBM3e: ~1.2 TB/s per stack', hw: 'vram' },
+            { t: 'wide, low-power bus to the die', hw: 'die' },
+          ],
+          goals: [{ text: 'Stacked DRAM, 1024-bit bus', step: 0 }],
+          scene: () => {
+            const nodes = [N('die', 0, 0, gpu(0, 0, { c: 'green', w: 10, d: 8 }) + topText(0, 0, 16, ['GPU']))];
+            for (let i = 0; i < 3; i++) nodes.push(N('vram', 14, -6 + i * 6, cylinder(14, -6 + i * 6, { r: 2.6, h: 10 + i * 2, c: 'violet' })));
+            return { nodes, flows: [{ route: ['vram', 'die'], kind: 'write', rate: 1.2 }] };
+          },
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
