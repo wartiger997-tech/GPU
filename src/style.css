@@ -89,6 +89,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .noresults { color: var(--muted); font-size: 13px; padding: 8px; }
 
+/* sidebar section heading */
+.sidebar__section {
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.09em;
+  color: var(--muted); font-weight: 700; padding: 10px 8px 4px;
+}
+
 /* node hover highlight */
 .node { transition: opacity .15s; }
 .node.dim { opacity: .28; }

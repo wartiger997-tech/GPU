@@ -31,6 +31,7 @@ function buildShell() {
         <div><h1>GPU Development</h1><p>an interactive course</p></div>
       </div>
       <div class="search"><input id="search" type="search" placeholder="Search lessons  ( / )" autocomplete="off" /><span class="kbd">/</span></div>
+      <div class="sidebar__section">Course Contents</div>
       <nav id="nav"></nav>
     </aside>
     <div class="main">
