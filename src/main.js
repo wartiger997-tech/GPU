@@ -86,6 +86,14 @@ function buildShell() {
   renderNav('');
 
   $('#nav').addEventListener('click', (e) => {
+    const ch = e.target.closest('.chapter__title');
+    if (ch) {
+      const id = ch.dataset.ch;
+      if (collapsed.has(id)) collapsed.delete(id); else collapsed.add(id);
+      store.set('collapsed', [...collapsed]);
+      renderNav($('#search').value);
+      return;
+    }
     const b = e.target.closest('.lesson');
     if (!b) return;
     state.li = +b.dataset.li; state.si = 0;
@@ -114,24 +122,31 @@ function buildShell() {
 
 const closeSidebar = () => app.classList.remove('nav-open');
 
+// collapsed chapter ids (accordion state), persisted
+const collapsed = new Set(store.get('collapsed', []));
+
 // ---- navigation -----------------------------------------------------------
 function renderNav(q) {
   q = (q || '').trim().toLowerCase();
+  const searching = q.length > 0;
   const nav = $('#nav');
   let any = false;
   nav.innerHTML = course.map((ch) => {
     const matches = ch.lessons
       .map((ln) => ({ ln, gi: lessons.findIndex((x) => x.lesson === ln) }))
-      .filter(({ ln }) => !q || (ln.title + ' ' + ln.summary + ' ' + ch.title).toLowerCase().includes(q));
+      .filter(({ ln }) => !searching || (ln.title + ' ' + ln.summary + ' ' + ch.title).toLowerCase().includes(q));
     if (!matches.length) return '';
     any = true;
-    return `<section class="chapter">
-      <h3 class="chapter__title">${ch.title}</h3>
-      ${matches.map(({ ln, gi }) => `
+    const isCollapsed = !searching && collapsed.has(ch.id);
+    return `<section class="chapter${isCollapsed ? ' is-collapsed' : ''}">
+      <button class="chapter__title" data-ch="${ch.id}" aria-expanded="${!isCollapsed}">
+        <span>${ch.title}</span><span class="chapter__caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="chapter__list">${matches.map(({ ln, gi }) => `
         <button class="lesson${gi === state.li ? ' is-active' : ''}" data-li="${gi}"${gi === state.li ? ' aria-current="true"' : ''}>
           <span class="lesson__name">${ln.title}</span>
           <span class="lesson__sum">${ln.summary}</span>
-        </button>`).join('')}
+        </button>`).join('')}</div>
     </section>`;
   }).join('');
   if (!any) nav.innerHTML = `<p class="noresults">No lessons match “${q}”.</p>`;

@@ -113,7 +113,13 @@ h1, h2, h3, p { margin: 0; }
 .chapter__title {
   font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em;
   color: var(--muted); font-weight: 700; padding: 12px 8px 5px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; border: none; background: transparent; text-align: left;
 }
+.chapter__title:hover { color: var(--ink); }
+.chapter__caret { transition: transform .18s ease; font-size: 10px; }
+.chapter.is-collapsed .chapter__caret { transform: rotate(-90deg); }
+.chapter.is-collapsed .chapter__list { display: none; }
 .lesson {
   display: block; width: 100%; text-align: left;
   border: 1px solid transparent; background: transparent;
