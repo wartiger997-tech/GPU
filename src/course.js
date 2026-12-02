@@ -3435,7 +3435,133 @@ const pcbDesign = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign];
+// ==========================================================================
+// CHAPTER 54 — Graphics APIs
+// ==========================================================================
+const apis = {
+  id: 'apis',
+  title: 'APIs',
+  blurb: 'Vulkan, DirectX 12 and the explicit API model.',
+  lessons: [
+    {
+      id: 'vulkan',
+      title: 'Vulkan',
+      summary: 'Explicit, low-overhead, multi-threaded command buffers.',
+      steps: [
+        {
+          short: 'Vulkan',
+          title: 'You manage the memory',
+          body: `Vulkan is an <b>explicit</b> API: you allocate memory, synchronise, and record command
+                buffers yourself. That is more code but far less driver overhead and better
+                multi-threading — the low-level foundation many engines target.`,
+          code: [
+            { t: 'vkCmdDraw(buf, v, i, 1, 0, 0)', hw: 'die' },
+            { t: '// you own sync + memory', hw: 'vram' },
+          ],
+          goals: [{ text: 'Explicit = low overhead', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'red', w: 12, d: 10 }) + topText(0, 0, 16, ['VULKAN'])),
+              N('vram', 0, 12, vram(0, 12, { c: 'violet' })),
+            ],
+            flows: [{ route: ['vram', 'die'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'dx12',
+      title: 'DirectX 12',
+      summary: 'Microsoft’s explicit API, the Windows sibling of Vulkan.',
+      steps: [
+        {
+          short: 'DX12',
+          title: 'Same ideas, Windows-first',
+          body: `DirectX 12 mirrors Vulkan’s explicit model — command lists, descriptor heaps,
+                root signatures — on Windows and Xbox. Engines often abstract both behind one RHI
+                (render hardware interface) so the same game runs on either.`,
+          code: [
+            { t: 'cmdList->DrawInstanced(...)', hw: 'die' },
+            { t: '// descriptor heaps + root sig', hw: 'vram' },
+          ],
+          goals: [{ text: 'DX12 ≈ Vulkan on Windows', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'blue', w: 12, d: 10 }) + topText(0, 0, 16, ['DX12'])),
+              N('vram', 0, 12, box(0, 12, { w: 10, d: 6, h: 5, c: 'green' })),
+            ],
+            flows: [{ route: ['vram', 'die'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 55 — Storage & IO
+// ==========================================================================
+const storage = {
+  id: 'storage',
+  title: 'Storage & IO',
+  blurb: 'NVMe, GPUDirect Storage and streaming assets.',
+  lessons: [
+    {
+      id: 'nvme',
+      title: 'NVMe SSDs',
+      summary: 'PCIe-attached flash with huge parallel bandwidth.',
+      steps: [
+        {
+          short: 'NVMe',
+          title: 'Storage that keeps up',
+          body: `An <b>NVMe</b> SSD talks PCIe directly, delivering many GB/s and millions of IOPS —
+                enough to stream textures and level data in real time. Multiple queues map well to
+                the GPU’s parallel appetite.`,
+          code: [
+            { t: '// stream assets from NVMe', hw: 'pcie' },
+            { t: 'decode + upload to VRAM', hw: 'vram' },
+          ],
+          goals: [{ text: 'Many GB/s, high IOPS', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('pcie', -12, 0, box(-12, 0, { w: 6, d: 6, h: 4, c: 'yellow' }) + topText(-12, 0, 4, ['NVMe'])),
+              N('vram', 12, 0, vram(12, 0, { c: 'violet' })),
+            ],
+            flows: [{ route: ['pcie', 'vram'], kind: 'write', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'gds',
+      title: 'GPUDirect Storage',
+      summary: 'SSD to VRAM with no CPU bounce buffer.',
+      steps: [
+        {
+          short: 'GDS',
+          title: 'Skip the host copy',
+          body: `With <b>GPUDirect Storage</b>, an NVMe drive DMAs data straight into GPU memory,
+                bypassing the CPU and a bounce buffer. It slashes load times for large datasets and
+                checkpointing in AI pipelines.`,
+          code: [
+            { t: 'cuFileRead -> VRAM directly', hw: 'vram' },
+            { t: '// no host bounce buffer', hw: 'pcie' },
+          ],
+          goals: [{ text: 'SSD → VRAM, no CPU', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('pcie', 0, 0, box(0, 0, { w: 10, d: 6, h: 4, c: 'orange' }) + topText(0, 0, 4, ['GDS'])),
+              N('vram', 0, 12, vram(0, 12, { c: 'green' })),
+            ],
+            flows: [{ route: ['pcie', 'vram'], kind: 'write', rate: 1.3 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign, apis, storage];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a

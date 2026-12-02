@@ -72,6 +72,7 @@ function checksHtml(checks) {
 function renderStage() {
   onMap = false;
   const s = buildSteps[step];
+  history.replaceState(null, '', '#' + s.id);
   const code = (s.code || []).map((c) => `<div class="kit__codeline"><code>${c.t}</code><em>${c.hw}</em></div>`).join('');
   document.getElementById('info').innerHTML = `
     <div class="kit__kicker">${s.kicker}</div>
@@ -92,6 +93,7 @@ function renderStage() {
 
 function showCodeMap() {
   onMap = true;
+  history.replaceState(null, '', '#code-map');
   document.getElementById('info').innerHTML = `
     <div class="kit__kicker">How it all connects</div>
     <h2 class="kit__title">From code to hardware</h2>
@@ -171,5 +173,11 @@ addEventListener('resize', resize);
 function loop() { view.render(); requestAnimationFrame(loop); }
 
 resize();
+// deep-link: open at the step named in the URL hash, if any
+const startId = decodeURIComponent(location.hash.slice(1));
+const startIdx = buildSteps.findIndex((s) => s.id === startId);
+if (startIdx >= 0) step = startIdx;
+else if (startId === 'code-map') { step = buildSteps.length - 1; }
 renderStage();
+if (startId === 'code-map') showCodeMap();
 loop();
