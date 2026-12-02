@@ -404,7 +404,134 @@ const advanced = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced];
+// ==========================================================================
+// CHAPTER 6 — Performance engineering
+// ==========================================================================
+const performance = {
+  id: 'performance',
+  title: 'Performance',
+  blurb: 'Reductions, atomics and the memory-access patterns that decide speed.',
+  lessons: [
+    {
+      id: 'reduction',
+      title: 'Parallel reduction',
+      summary: 'Sum a million numbers in log₂(n) steps, not n.',
+      steps: [
+        {
+          short: 'Tree reduction',
+          title: 'Halve the work every step',
+          body: `A <span class="term">reduction</span> (sum, max, min) is inherently serial if done by one
+                thread. In parallel, adjacent threads combine in a tree: after <b>log₂(n)</b> steps the
+                whole array collapses to one value. Each step uses shared memory to exchange partials.`,
+          code: [
+            { t: 'for (int s = blockDim.x/2; s; s >>= 1) {', hw: 's1' },
+            { t: '  if (tid < s) tdata[tid] += tdata[tid+s];', hw: 's1' },
+            { t: '  __syncthreads();', hw: 's1' },
+            { t: '}', hw: null },
+          ],
+          goals: [{ text: 'log₂(n) steps, not n', step: 0 }],
+          scene: () => {
+            const nodes = [N('s1', 0, 0, box(0, 0, { w: 12, d: 10, h: 6, c: 'yellow' }) + topText(0, 0, 6, ['SHARED']))];
+            for (let i = 0; i < 8; i++) nodes.push(N('t' + i, -10 + i * 2.8, -10, thread(-10 + i * 2.8, -10, { c: 'green' })));
+            return { nodes, flows: [{ route: ['t0', 's1'], kind: 'write', rate: 1.2 }, { route: ['t1', 's1'], kind: 'write', rate: 1.2 }, { route: ['s1', 't7'], kind: 'msg', rate: 0.8 }] };
+          },
+        },
+      ],
+    },
+    {
+      id: 'atomics',
+      title: 'Atomics & contention',
+      summary: 'When many threads update one counter, they serialise.',
+      steps: [
+        {
+          short: 'Contention',
+          title: 'One address, many writers',
+          body: `<span class="term">Atomic</span> operations (add, min, max) are indivisible, so a hot counter
+                becomes a serial bottleneck. Contention scales badly: prefer per-thread partial sums and
+                reduce, or shard the counter, to avoid hammering one address.`,
+          code: [
+            { t: 'atomicAdd(&counter, 1);   // serialised', hw: 'counter' },
+            { t: '// better: local sum, then one atomicAdd', hw: 't0' },
+          ],
+          goals: [{ text: 'Hot atomics serialise', step: 0 }],
+          scene: () => {
+            const nodes = [N('counter', 0, 0, cylinder(0, 0, { r: 3, h: 14, c: 'red' }) + topText(0, 0, 14, ['CTR']))];
+            for (let i = 0; i < 6; i++) nodes.push(N('t' + i, -12 + i * 4.8, -8, thread(-12 + i * 4.8, -8, { c: 'yellow' })));
+            return { nodes, flows: Array.from({ length: 6 }, (_, i) => ({ route: ['t' + i, 'counter'], kind: 'poison', rate: 0.9 })) };
+          },
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 7 — Precision & specialised cores
+// ==========================================================================
+const precision = {
+  id: 'precision',
+  title: 'Precision & Cores',
+  blurb: 'Specialised units for AI and graphics, and the formats they eat.',
+  lessons: [
+    {
+      id: 'formats',
+      title: 'Number formats',
+      summary: 'FP32, TF32, FP16, BF16, FP8 — speed vs range vs precision.',
+      steps: [
+        {
+          short: 'Formats',
+          title: 'Fewer bits, more throughput',
+          body: `Lower-precision formats move and compute faster. <b>FP32</b> is full precision;
+                <b>TF32/FP16/BF16</b> trade bits for speed on tensor cores; <b>FP8</b> doubles
+                throughput again for inference. Choose based on the accuracy your model tolerates.`,
+          code: [
+            { t: 'wmma::precision::bfloat16 a;   // 16-bit', hw: 'tc' },
+            { t: 'mma_sync(c, a, b, c);          // tensor core', hw: 'tc' },
+          ],
+          goals: [{ text: 'Lower precision = higher throughput', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('fp32', -12, 0, box(-12, 0, { w: 4, d: 4, h: 10, c: 'blue' }) + topText(-12, 0, 10, ['FP32'])),
+              N('fp16', 0, 0, box(0, 0, { w: 4, d: 4, h: 7, c: 'green' }) + topText(0, 0, 7, ['FP16'])),
+              N('fp8', 12, 0, box(12, 0, { w: 4, d: 4, h: 4, c: 'yellow' }) + topText(12, 0, 4, ['FP8'])),
+              N('tc', 0, 12, gpu(0, 12, { c: 'violet', w: 10, d: 6, h: 8 }) + topText(0, 12, 8, ['TENSOR CORE'])),
+            ],
+            flows: [{ route: ['fp16', 'tc'], kind: 'write', rate: 1.2 }, { route: ['fp8', 'tc'], kind: 'write', rate: 1.4 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'rt-cores',
+      title: 'Ray tracing cores',
+      summary: 'Dedicated hardware to walk the BVH and test rays.',
+      steps: [
+        {
+          short: 'RT cores',
+          title: 'A ray per pixel, a tree to walk',
+          body: `<span class="term">RT cores</span> accelerate ray–scene intersection by traversing a
+                <b>BVH</b> (bounding-volume hierarchy). They free the general SMs to shade while the
+                RT unit reports which triangles a ray hits — the basis of real-time ray tracing.`,
+          code: [
+            { t: 'rayQueryEXT q; q.trace(ray, accel);', hw: 'rt' },
+            { t: '// RT core walks the BVH, SM shades hits', hw: 'sm' },
+          ],
+          goals: [{ text: 'RT cores traverse the BVH', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('rt', 0, 0, gpu(0, 0, { c: 'orange', w: 8, d: 8 }) + topText(0, 0, 16, ['RT CORE'])),
+              N('bvh', 0, 12, box(0, 12, { w: 10, d: 8, h: 8, c: 'violet' }) + topText(0, 12, 8, ['BVH'])),
+              N('sm', 12, 0, sm(12, 0, { w: 6, d: 6, h: 8 }) + topText(12, 0, 8, ['SM'])),
+            ],
+            flows: [{ route: ['rt', 'bvh'], kind: 'msg', rate: 1 }, { route: ['bvh', 'rt'], kind: 'write', rate: 1 }, { route: ['rt', 'sm'], kind: 'write', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
