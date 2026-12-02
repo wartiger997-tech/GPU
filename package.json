@@ -8,9 +8,18 @@
     "build": "vite build",
     "preview": "vite preview"
   },
-  "keywords": ["gpu", "cuda", "webgl", "isometric", "course", "board", "hardware"],
+  "keywords": [
+    "gpu",
+    "cuda",
+    "webgl",
+    "isometric",
+    "course",
+    "board",
+    "hardware"
+  ],
   "license": "MIT",
   "devDependencies": {
+    "jsdom": "^31.0.1",
     "vite": "^5.4.0"
   }
 }

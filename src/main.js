@@ -35,7 +35,7 @@ function shellTemplate() {
         <img class="brand__logo" src="./favicon.svg" alt="" />
         <div class="brand__text">
           <h1 class="brand__title">GPU Development</h1>
-          <p class="brand__tag">an interactive course</p>
+          <p class="brand__tag">an interactive course · v2</p>
         </div>
       </header>
 
