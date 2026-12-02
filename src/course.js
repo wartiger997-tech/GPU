@@ -921,7 +921,139 @@ const tensorCores = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores];
+// ==========================================================================
+// CHAPTER 14 — Drivers & OS
+// ==========================================================================
+const drivers = {
+  id: 'drivers',
+  title: 'Drivers & OS',
+  blurb: 'The kernel driver, the runtime and the MMU that tie it together.',
+  lessons: [
+    {
+      id: 'driver-stack',
+      title: 'Driver stack',
+      summary: 'App → CUDA runtime → driver → kernel module → hardware.',
+      steps: [
+        {
+          short: 'The stack',
+          title: 'From your code to the silicon',
+          body: `A CUDA call flows through layers: your app → <b>CUDA runtime</b> (libcudart) →
+                <b>CUDA driver</b> (libcuda) → the OS <b>kernel-mode driver</b> → the GPU. Each layer
+                validates and translates; the kernel module is the only part that touches hardware
+                registers directly and shares the device safely between processes.`,
+          code: [
+            { t: 'kernel<<<g,b>>>(d);   // app', hw: 'die' },
+            { t: 'libcudart → libcuda → nvidia.ko', hw: 'pcie' },
+          ],
+          goals: [{ text: 'App → runtime → driver → kernel → HW', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 14, gpu(0, 14, { c: 'green' }) + topText(0, 14, 16, ['GPU'])),
+              N('pcie', 0, 0, box(0, 0, { w: 12, d: 6, h: 5, c: 'orange' }) + topText(0, 0, 5, ['KERNEL DRIVER'])),
+              N('cpu', 0, -12, gpu(0, -12, { c: 'blue' }) + topText(0, -12, 16, ['APP + RUNTIME'])),
+            ],
+            flows: [{ route: ['cpu', 'pcie'], kind: 'msg', rate: 1 }, { route: ['pcie', 'die'], kind: 'write', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'mmu',
+      title: 'MMU & protection',
+      summary: 'Virtual addresses and per-process isolation.',
+      steps: [
+        {
+          short: 'MMU',
+          title: 'Every process gets its own view',
+          body: `The GPU <span class="term">MMU</span> translates virtual to physical addresses, so each
+                process/context is isolated and cannot read another’s memory. Unified memory relies on
+                the MMU + page faults to migrate pages between host and device on demand.`,
+          code: [
+            { t: 'uintptr_t v = (uintptr_t)d; // virtual', hw: 'die' },
+            { t: '// MMU: v -> physical, per context', hw: 'mmu' },
+          ],
+          goals: [{ text: 'MMU isolates contexts', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('mmu', 0, 0, box(0, 0, { w: 10, d: 8, h: 6, c: 'violet' }) + topText(0, 0, 6, ['MMU'])),
+              N('die', -12, 10, gpu(-12, 10, { c: 'green' })),
+              N('vram', 12, 10, vram(12, 10, { c: 'blue' })),
+            ],
+            flows: [{ route: ['die', 'mmu'], kind: 'msg', rate: 1 }, { route: ['mmu', 'vram'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 15 — Graphics pipeline
+// ==========================================================================
+const graphics = {
+  id: 'graphics',
+  title: 'Graphics Pipeline',
+  blurb: 'From vertices to pixels — the raster pipeline and shaders.',
+  lessons: [
+    {
+      id: 'raster',
+      title: 'The raster pipeline',
+      summary: 'Vertex → rasterise → fragment → output.',
+      steps: [
+        {
+          short: 'Pipeline',
+          title: 'Fixed + programmable stages',
+          body: `A draw call runs the <b>vertex</b> stage (transform), <b>rasterisation</b> (triangles to
+                fragments), the <b>fragment</b> shader (colour), then depth/blend into the framebuffer.
+                Some stages are fixed-function, others are shaders you write — the graphics cousin of a
+                compute kernel.`,
+          code: [
+            { t: 'vs: gl_Position = mvp * pos;', hw: 'sm' },
+            { t: 'fs: outColor = shade(uv);', hw: 'sm' },
+          ],
+          goals: [{ text: 'Vertex → raster → fragment → FB', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vtx', -14, 0, box(-14, 0, { w: 5, d: 6, h: 6, c: 'blue' }) + topText(-14, 0, 6, ['VERTEX'])),
+              N('sm', 0, 0, sm(0, 0, { w: 8, d: 8, h: 8 }) + topText(0, 0, 8, ['RASTER'])),
+              N('vram', 14, 0, box(14, 0, { w: 5, d: 6, h: 6, c: 'green' }) + topText(14, 0, 6, ['FRAMEBUFFER'])),
+            ],
+            flows: [{ route: ['vtx', 'sm'], kind: 'msg', rate: 1.2 }, { route: ['sm', 'vram'], kind: 'write', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'compute-vs-graphics',
+      title: 'Compute vs graphics',
+      summary: 'Same hardware, two APIs and two mindsets.',
+      steps: [
+        {
+          short: 'Two modes',
+          title: 'One GPU, two ways to program it',
+          body: `The <b>graphics</b> API (Vulkan/DX/GL) renders through the pipeline; <b>compute</b> (CUDA/
+                OpenCL/compute shaders) runs general kernels over data. They share the same SMs and
+                memory — a modern card does both, often at the same time.`,
+          code: [
+            { t: '// graphics: draw calls', hw: 'vram' },
+            { t: '// compute: kernel launches', hw: 'die' },
+          ],
+          goals: [{ text: 'Same SMs, graphics + compute', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'green', w: 12, d: 12 }) + topText(0, 0, 16, ['SMs'])),
+              N('vram', -14, 10, vram(-14, 10, { c: 'blue' })),
+              N('sm', 14, 10, sm(14, 10, { w: 6, d: 6, h: 8 })),
+            ],
+            flows: [{ route: ['vram', 'die'], kind: 'write', rate: 1 }, { route: ['sm', 'die'], kind: 'msg', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
