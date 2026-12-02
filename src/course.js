@@ -1803,7 +1803,128 @@ const security = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security];
+// ==========================================================================
+// CHAPTER 28 — Compilation & toolchain
+// ==========================================================================
+const toolchain = {
+  id: 'toolchain',
+  title: 'Toolchain',
+  blurb: 'nvcc, PTX, SASS and how source becomes GPU machine code.',
+  lessons: [
+    {
+      id: 'ptx-sass',
+      title: 'PTX & SASS',
+      summary: 'Virtual assembly, then real machine code.',
+      steps: [
+        {
+          short: 'PTX/SASS',
+          title: 'Two layers of assembly',
+          body: `nvcc compiles C++ to <b>PTX</b> (a stable virtual ISA) and <b>SASS</b> (the real
+                machine code for a specific SM). The driver JIT-compiles PTX to SASS at load if no
+                matching binary exists. Reading SASS (cuobjdump) shows what the hardware actually runs.`,
+          code: [
+            { t: 'nvcc -arch=sm_90 app.cu', hw: 'die' },
+            { t: 'cuobjdump -sass app   # real ISA', hw: 'sm' },
+          ],
+          goals: [{ text: 'PTX → JIT → SASS', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'green', w: 12, d: 10 }) + topText(0, 0, 16, ['SASS'])),
+              N('sm', -12, 10, sm(-12, 10, { w: 5, d: 5, h: 6 })),
+              N('vram', 12, 10, box(12, 10, { w: 4, d: 4, h: 5, c: 'blue' })),
+            ],
+            flows: [{ route: ['vram', 'die'], kind: 'msg', rate: 1 }, { route: ['die', 'sm'], kind: 'write', rate: 1.1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'nvcc',
+      title: 'nvcc & CMake',
+      summary: 'Building and linking CUDA into a normal project.',
+      steps: [
+        {
+          short: 'Build',
+          title: 'Integrating CUDA builds',
+          body: `nvcc drives the host compiler and the device compiler. In CMake, enable the CUDA
+                language, set CMAKE_CUDA_ARCHITECTURES to your target SM, and link cudart. The
+                separable compilation model lets device code call across files.`,
+          code: [
+            { t: 'cmake: enable_language(CUDA)', hw: 'die' },
+            { t: 'set(CMAKE_CUDA_ARCHITECTURES 90)', hw: 'sm' },
+          ],
+          goals: [{ text: 'CMake + nvcc + cudart', step: 0 }],
+          scene: () => ({
+            nodes: [N('die', 0, 0, gpu(0, 0, { c: 'blue', w: 12, d: 10 }) + topText(0, 0, 16, ['BUILD'])), N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 }))],
+            flows: [{ route: ['sm', 'die'], kind: 'msg', rate: 1.1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 29 — Performance modeling
+// ==========================================================================
+const modeling = {
+  id: 'modeling',
+  title: 'Modeling',
+  blurb: 'Estimate a kernel’s time before you run it.',
+  lessons: [
+    {
+      id: 'time-model',
+      title: 'Time model',
+      summary: 'max(compute, memory) plus launch overhead.',
+      steps: [
+        {
+          short: 'Estimate',
+          title: 'Back-of-envelope timing',
+          body: `Estimate a kernel as <b>time ≈ max(FLOPs/peak-FLOPS, bytes/bandwidth)</b> + overhead.
+                Whichever term is larger is your bottleneck; if they are close you are balanced. This
+                predicts whether an optimization can even help before you write it.`,
+          code: [
+            { t: 't = max(flops/PF, bytes/BW) + launch', hw: 'die' },
+            { t: '// larger term = the bottleneck', hw: 'vram' },
+          ],
+          goals: [{ text: 'Predict the bottleneck', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', -10, 0, gpu(-10, 0, { c: 'green' }) + topText(-10, 0, 16, ['FLOPs'])),
+              N('vram', 10, 0, vram(10, 0, { c: 'blue' })),
+            ],
+            flows: [{ route: ['vram', 'die'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'occupancy-model',
+      title: 'Occupancy math',
+      summary: 'Warps per SM from registers and shared memory.',
+      steps: [
+        {
+          short: 'Occupancy',
+          title: 'Do the limits divide?',
+          body: `Occupancy = resident warps / max warps per SM. The limit is the <b>minimum</b> of the
+                register, shared-memory, block-count and thread limits. Compute each, take the
+                smallest — that is the resource capping you, and the one to reduce.`,
+          code: [
+            { t: 'occ = min(regs, smem, blocks, threads)', hw: 'sm' },
+            { t: '// reduce the smallest to raise it', hw: 'die' },
+          ],
+          goals: [{ text: 'Smallest limit caps occupancy', step: 0 }],
+          scene: () => ({
+            nodes: [N('sm', 0, 0, sm(0, 0, { w: 12, d: 12, h: 8 }) + topText(0, 0, 8, ['SM'])), N('die', 0, 12, box(0, 12, { w: 8, d: 6, h: 5, c: 'green' }))],
+            flows: [{ route: ['die', 'sm'], kind: 'msg', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
