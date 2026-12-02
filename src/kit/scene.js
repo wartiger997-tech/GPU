@@ -49,6 +49,8 @@ export function createScene(container) {
 
   const root = new THREE.Group();
   scene.add(root);
+  let exploded = false;
+  let curUpto = 0, curSteps = [];
 
   // ---- part factory -------------------------------------------------------
   const spinning = []; // {mesh, speed}
@@ -117,15 +119,23 @@ export function createScene(container) {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     },
-    // reveal parts for steps [0..upto]; returns nothing
+    // reveal parts for steps [0..upto]
     reveal(upto, steps) {
-      // clear
+      curUpto = upto; curSteps = steps;
       while (root.children.length) root.remove(root.children[0]);
       spinning.length = 0;
+      let idx = 0;
       for (let s = 0; s <= upto && s < steps.length; s++) {
-        for (const p of steps[s].parts) root.add(makePart(p));
+        for (const p of steps[s].parts) {
+          const m = makePart(p);
+          if (exploded) m.position.y += idx * 1.6; // lift each part for an exploded view
+          root.add(m);
+          idx++;
+        }
       }
     },
+    setExploded(v) { exploded = v; this.reveal(curUpto, curSteps); },
+    isExploded() { return exploded; },
     resetView() {
       camera.position.set(34, 30, 40);
       controls.target.set(0, 2, 0);

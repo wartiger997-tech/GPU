@@ -118,6 +118,22 @@ export const buildSteps = [
     ],
   },
   {
+    id: 'io', label: 'I/O', kicker: 'Ports',
+    title: 'Fit the I/O bracket and ports',
+    intro: 'The bracket bolts to the case and holds the display outputs — HDMI and DisplayPort — that drive your monitor. It also shields the rear of the card and completes the mechanical fit into the chassis.',
+    details: [
+      { name: 'Display outputs', spec: 'e.g. 3× DisplayPort 1.4a + 1× HDMI 2.1', text: 'The ports that send the frame to your monitor; each supports high refresh and 4K/8K.' },
+      { name: 'Bracket', spec: 'Stainless steel · 2-slot', text: 'Secures the card to the case and grounds the I/O shield.' },
+    ],
+    wiring: ['GPU display engine → HDMI / DisplayPort', 'Bracket → chassis screw + ground'],
+    checks: [{ ok: true, text: 'Bracket screwed to chassis' }, { ok: true, text: 'Display outputs detected at full rate' }],
+    parts: [
+      { kind: 'box', x: 13.5, y: 0.6, z: 0, w: 1.2, h: 5, d: 12, color: C.choke },
+      { kind: 'box', x: 13.5, y: 1.2, z: -3, w: 1.4, h: 2, d: 3, color: C.power },
+      { kind: 'box', x: 13.5, y: 1.2, z: 3, w: 1.4, h: 2, d: 3, color: C.power },
+    ],
+  },
+  {
     id: 'backplate', label: 'Backplate', kicker: 'Finish',
     title: 'Bolt on the backplate',
     intro: 'The backplate stiffens the PCB against sag, shields rear memory, and acts as a secondary heatsink. With it the card is mechanically complete and ready to drop into a slot.',

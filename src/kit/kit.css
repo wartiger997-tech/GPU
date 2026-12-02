@@ -43,6 +43,8 @@ code { font-family: ui-monospace, Menlo, monospace; }
 .btn:hover { border-color: var(--accent); }
 .btn--primary { background: var(--accent); color: var(--paper); border-color: var(--accent); }
 .btn:disabled { opacity: .4; cursor: default; }
+.kit__count-badge { color: var(--muted); cursor: default; background: transparent; border-style: dashed; }
+.kit__count-badge:hover { border-color: var(--line-strong); }
 
 .kit__body { flex: 1; display: grid; grid-template-columns: 240px 1fr 340px; min-height: 0; }
 

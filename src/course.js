@@ -2430,7 +2430,132 @@ const errors = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors];
+// ==========================================================================
+// CHAPTER 38 — SM internals
+// ==========================================================================
+const smInternals = {
+  id: 'sm-internals',
+  title: 'SM Internals',
+  blurb: 'Warp schedulers, dispatch ports and the register file up close.',
+  lessons: [
+    {
+      id: 'scheduler',
+      title: 'Warp schedulers',
+      summary: 'Four schedulers keep the cores fed every cycle.',
+      steps: [
+        {
+          short: 'Schedulers',
+          title: 'Pick a ready warp, issue, repeat',
+          body: `Each SM has several <b>warp schedulers</b>; every cycle each picks a ready warp and
+                issues one instruction to its <b>dispatch ports</b>. With enough resident warps there
+                is almost always one ready — that is how the SM hides latency and stays busy.`,
+          code: [
+            { t: '// scheduler picks a ready warp each cycle', hw: 'sm' },
+            { t: 'issue -> cores / tensor cores', hw: 'sch' },
+          ],
+          goals: [{ text: 'Scheduler hides latency', step: 0 }],
+          scene: () => {
+            const nodes = [N('sm', 0, 0, sm(0, 0, { w: 14, d: 12, h: 8 }) + topText(0, 0, 8, ['SM']))];
+            for (let i = 0; i < 4; i++) nodes.push(N('sch', -9 + i * 6, -10, box(-9 + i * 6, -10, { w: 4, d: 4, h: 5, c: 'orange' })));
+            return { nodes, flows: [{ route: ['sch', 'sm'], kind: 'msg', rate: 1.3 }] };
+          },
+        },
+      ],
+    },
+    {
+      id: 'ports',
+      title: 'Dispatch ports',
+      summary: 'FP32, INT, load/store and SFU pipes run in parallel.',
+      steps: [
+        {
+          short: 'Pipes',
+          title: 'Different units, same cycle',
+          body: `An SM splits its cores into <b>pipes</b>: FP32, INT, load/store, and special-function
+                units (sin, exp). Independent instructions on different pipes issue in the same cycle —
+                the source of much of the SM’s throughput.`,
+          code: [
+            { t: 'y = a*b + sin(x);  // FP + SFU', hw: 'die' },
+            { t: '// pipes run in parallel', hw: 'sm' },
+          ],
+          goals: [{ text: 'Pipes issue together', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'green', w: 12, d: 10 }) + topText(0, 0, 16, ['PIPES'])),
+              N('sm', -12, 10, box(-12, 10, { w: 4, d: 4, h: 5, c: 'blue' })),
+              N('vram', 12, 10, box(12, 10, { w: 4, d: 4, h: 5, c: 'orange' })),
+            ],
+            flows: [{ route: ['sm', 'die'], kind: 'msg', rate: 1.2 }, { route: ['vram', 'die'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 39 — Overclocking
+// ==========================================================================
+const overclocking = {
+  id: 'overclocking',
+  title: 'Overclocking',
+  blurb: 'Clock offsets, undervolting and the stability test.',
+  lessons: [
+    {
+      id: 'offset',
+      title: 'Clock offset',
+      summary: 'Nudge the curve up without maxing voltage.',
+      steps: [
+        {
+          short: 'Offset',
+          title: 'Shift the frequency curve',
+          body: `Tools like MSI Afterburner apply a <b>clock offset</b> that shifts the GPU’s voltage/
+                frequency curve up, raising boost at the same voltage. Memory offsets push VRAM
+                bandwidth; both must pass a stability test to be safe.`,
+          code: [
+            { t: '--lock-gpu-clocks=210,300', hw: 'die' },
+            { t: '// nvidia-smi -lgc to lock clocks', hw: 'vram' },
+          ],
+          goals: [{ text: 'Offset the curve, test stability', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'orange' }) + topText(0, 0, 16, ['OC'])),
+              N('vram', 12, 10, vram(12, 10, { c: 'violet' })),
+            ],
+            flows: [{ route: ['die', 'vram'], kind: 'write', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'undervolt',
+      title: 'Undervolting',
+      summary: 'Same clock, less voltage, cooler and quieter.',
+      steps: [
+        {
+          short: 'Undervolt',
+          title: 'Efficiency, not just speed',
+          body: `Because power scales with <b>voltage squared</b>, a small undervolt at the same clock
+                cuts heat and noise with no performance loss — often the best “optimisation” of all.
+                Find the lowest stable voltage for your target clock with a stress test.`,
+          code: [
+            { t: '// lower V at same clock -> less heat', hw: 'vrm' },
+            { t: 'P ~ V^2 * f * activity', hw: 'die' },
+          ],
+          goals: [{ text: 'Lower V, same clock', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vrm', -12, 0, box(-12, 0, { w: 5, d: 5, h: 6, c: 'green' }) + topText(-12, 0, 6, ['LOW V'])),
+              N('die', 12, 0, gpu(12, 0, { c: 'blue' }) + topText(12, 0, 16, ['COOL'])),
+            ],
+            flows: [{ route: ['vrm', 'die'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a

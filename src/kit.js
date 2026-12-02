@@ -15,6 +15,8 @@ app.innerHTML = `
         <div><h1>GPU Kit</h1><p>build &amp; explore a graphics card in 3D</p></div>
       </div>
       <div class="kit__top-actions">
+        <span class="btn kit__count-badge" id="partCount">0 parts</span>
+        <button class="btn" id="explodeBtn">Explode</button>
         <button class="btn" id="viewBtn">Top view</button>
         <button class="btn" id="resetBtn">Reset view</button>
         <a class="btn" href="./index.html">← Course</a>
@@ -72,6 +74,7 @@ function renderStage() {
   document.getElementById('prev').disabled = step === 0;
   document.getElementById('next').textContent = step === buildSteps.length - 1 ? 'Code map →' : 'Next →';
   view.reveal(step, buildSteps);
+  updatePartCount();
   renderSteps();
   document.getElementById('info').scrollTop = 0;
 }
@@ -88,6 +91,7 @@ function showCodeMap() {
   document.getElementById('prev').disabled = false;
   document.getElementById('next').textContent = '↻ Rebuild';
   view.reveal(buildSteps.length - 1, buildSteps);
+  updatePartCount();
   renderSteps();
   document.getElementById('info').scrollTop = 0;
 }
@@ -110,6 +114,17 @@ document.getElementById('next').onclick = () => {
 };
 document.getElementById('resetBtn').onclick = () => view.resetView();
 document.getElementById('viewBtn').onclick = () => view.topView();
+document.getElementById('explodeBtn').onclick = (e) => {
+  const on = !view.isExploded();
+  view.setExploded(on);
+  e.currentTarget.textContent = on ? 'Assemble' : 'Explode';
+};
+
+function updatePartCount() {
+  const n = buildSteps.slice(0, step + 1).reduce((a, s) => a + s.parts.length, 0);
+  const el = document.getElementById('partCount');
+  if (el) el.textContent = n + ' parts';
+}
 
 addEventListener('keydown', (e) => {
   if (e.key === 'ArrowRight') document.getElementById('next').click();
