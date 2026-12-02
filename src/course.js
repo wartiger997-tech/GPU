@@ -4318,7 +4318,133 @@ const divergence = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign, apis, storage, virtualization, benchmarking, networking, containers, shaderCaches, gpuPhysics, volumetrics, procedural, assetFormats, goldenTests, alignment, divergence];
+// ==========================================================================
+// CHAPTER 68 — Raster rules
+// ==========================================================================
+const rasterRules = {
+  id: 'raster-rules',
+  title: 'Raster Rules',
+  blurb: 'Fill rules, scissor and how triangles become fragments.',
+  lessons: [
+    {
+      id: 'fill-rule',
+      title: 'Fill rule',
+      summary: 'Top-left rule avoids double-drawn shared edges.',
+      steps: [
+        {
+          short: 'Fill',
+          title: 'Who owns the edge?',
+          body: `Two triangles sharing an edge must not both draw the pixels on it. The <b>top-left
+                fill rule</b> assigns each shared pixel to exactly one triangle, so no double shading
+                and no cracks — a small rule that keeps meshes watertight.`,
+          code: [
+            { t: '// top-left edge -> this pixel', hw: 'sm' },
+            { t: '// shared edge drawn once', hw: 'die' },
+          ],
+          goals: [{ text: 'Each pixel owned once', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('sm', -12, 0, box(-12, 0, { w: 6, d: 6, h: 4, c: 'blue' }) + topText(-12, 0, 4, ['TRI A'])),
+              N('die', 12, 0, box(12, 0, { w: 6, d: 6, h: 4, c: 'green' }) + topText(12, 0, 4, ['TRI B'])),
+            ],
+            flows: [{ route: ['sm', 'die'], kind: 'msg', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'scissor',
+      title: 'Scissor & viewport',
+      summary: 'Clip rendering to a rectangle.',
+      steps: [
+        {
+          short: 'Scissor',
+          title: 'Draw only inside the box',
+          body: `A <b>scissor</b> rectangle clips fragments outside a region — used for split-screen,
+                minimaps and UI panels. The <b>viewport</b> maps NDC to window pixels; together they
+                control exactly where the GPU is allowed to write.`,
+          code: [
+            { t: 'vkCmdSetScissor(rect)', hw: 'sm' },
+            { t: '// fragments outside clipped', hw: 'die' },
+          ],
+          goals: [{ text: 'Clip to a rectangle', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, box(0, 0, { w: 14, d: 10, h: 4, c: 'violet' }) + topText(0, 0, 4, ['VIEWPORT'])),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['sm', 'die'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 69 — Blending
+// ==========================================================================
+const blending = {
+  id: 'blending',
+  title: 'Blending',
+  blurb: 'Alpha compositing and order-independent transparency.',
+  lessons: [
+    {
+      id: 'alpha',
+      title: 'Alpha blending',
+      summary: 'src over dst, the classic composite.',
+      steps: [
+        {
+          short: 'Alpha',
+          title: 'Mix by coverage',
+          body: `Standard <b>alpha</b> blending computes <b>src·α + dst·(1−α)</b>, compositing a
+                translucent fragment over what is behind. It is order-sensitive: draw back-to-front,
+                or the blend is wrong.`,
+          code: [
+            { t: 'out = src.rgb*src.a + dst*(1-src.a)', hw: 'sm' },
+            { t: '// draw back to front', hw: 'die' },
+          ],
+          goals: [{ text: 'src over dst', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('sm', -12, 0, box(-12, 0, { w: 5, d: 5, h: 5, c: 'blue' }) + topText(-12, 0, 5, ['SRC'])),
+              N('die', 12, 0, box(12, 0, { w: 5, d: 5, h: 5, c: 'green' }) + topText(12, 0, 5, ['DST'])),
+            ],
+            flows: [{ route: ['sm', 'die'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'oit',
+      title: 'Order-independent',
+      summary: 'Weighted-blended OIT sorts transparency for you.',
+      steps: [
+        {
+          short: 'OIT',
+          title: 'Skip the sort',
+          body: `Weighted <b>order-independent transparency</b> (WBOIT) accumulates colour and weight
+                in one pass, approximating correct blending without sorting — a huge win for scenes
+                with lots of transparent surfaces like smoke and glass.`,
+          code: [
+            { t: 'acc.rgb += c*a; acc.a += a;', hw: 'sm' },
+            { t: 'resolve: acc.rgb / acc.a', hw: 'die' },
+          ],
+          goals: [{ text: 'Blend without sorting', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'orange', w: 12, d: 10 }) + topText(0, 0, 16, ['WBOIT'])),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['sm', 'die'], kind: 'write', rate: 1.1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth, textures, geometry, aa, computeShaders, tiled, vr, pathTracing, upscaling, memOrder, frameDebug, clocking, pcbDesign, apis, storage, virtualization, benchmarking, networking, containers, shaderCaches, gpuPhysics, volumetrics, procedural, assetFormats, goldenTests, alignment, divergence, rasterRules, blending];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a

@@ -67,6 +67,7 @@ export function createScene(container, opts = {}) {
   let curUpto = 0, curSteps = [];
   const allMeshes = [];
   let hovered = null;
+  const desiredTarget = new THREE.Vector3(0, 2, 0);
 
   // click-to-pick: jump to the step a clicked part belongs to
   const raycaster = new THREE.Raycaster();
@@ -178,6 +179,9 @@ export function createScene(container, opts = {}) {
           idx++;
         }
       }
+      // frame the camera target on the assembled parts
+      const bb = new THREE.Box3().setFromObject(root);
+      if (!bb.isEmpty()) bb.getCenter(desiredTarget);
     },
     setExploded(v) { exploded = v; this.reveal(curUpto, curSteps); },
     isExploded() { return exploded; },
@@ -226,6 +230,7 @@ export function createScene(container, opts = {}) {
           c.scale.setScalar(g < 1 ? g : 1);
         }
       }
+      controls.target.lerp(desiredTarget, 0.08);
       renderer.render(scene, camera);
     },
     dispose() {
