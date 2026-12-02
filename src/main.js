@@ -64,6 +64,7 @@ function shellTemplate() {
         <span class="chip" id="crumb">Foundations</span>
         <span class="topbar__spacer"></span>
         <button class="iconbtn" id="themeBtn" title="Toggle theme">◐ Theme</button>
+        <a class="iconbtn" href="./kit.html" title="3D build">3D Kit</a>
         <button class="iconbtn" id="practiceBtn">Practice</button>
         <button class="iconbtn" id="resBtn">Resources</button>
       </header>

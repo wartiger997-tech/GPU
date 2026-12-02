@@ -14,7 +14,12 @@ npm run preview  # serve the build
 
 ## What's inside
 
-| Chapter | Lessons |
+Two apps (multi-page Vite build):
+
+- **`index.html` — the Course**: isometric step-through diagrams (foundations, memory, CUDA, board, advanced) with search, practice, and code→hardware hover mapping.
+- **`kit.html` — GPU Kit**: a RoverKit-style **step-by-step 3D build** of a graphics card (Three.js). Parts appear in order — PCB → GPU die → VRAM → VRM → power → cooler → backplate → code map — with an in-depth explanation at each step and a final "from code to hardware" map. Orbit/zoom, top view, keyboard ←/→.
+
+| Course chapter | Lessons |
 |---|---|
 | **Foundations** | CPU vs GPU · SIMT (warps) |
 | **Memory Hierarchy** | Registers → shared → L2 → HBM pyramid |
@@ -43,10 +48,10 @@ along a route of node ids with `requestAnimationFrame` (`src/render.js`).
 ### Files
 - `src/iso.js` — projection maths + warm palette (light/dark).
 - `src/shapes.js` — 3D primitives + themed builders: `gpu()`, `vram()`, `board()`, `sm()`, `thread()`, `panel()`.
-- `src/course.js` — all content as data: chapters → lessons → steps → `scene()`.
-- `src/render.js` — scene → SVG, plus the packet animation loop.
-- `src/main.js` — sidebar, step-through controls, theme, fullscreen, resources.
-- `src/style.css` — layout + the paper-like theme.
+- `src/course.js` — all course content as data + `practice` exercises + `resources`.
+- `src/render.js` — scene → SVG, packet animation, node highlight.
+- `src/main.js` — course shell: sidebar + search, step-through, keyboard, persistence, speed/pause, code→hardware hover, practice.
+- `src/kit.js` + `src/kit/` — the 3D GPU Kit (Three.js): `data.js` (ordered build steps), `scene.js` (renderer + part factory), `kit.css`.
 
 ## Adding a lesson
 Append to a chapter in `src/course.js`. A step is:

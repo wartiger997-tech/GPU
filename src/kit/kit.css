@@ -1,0 +1,101 @@
+:root {
+  --bg: #0f2443;
+  --bg-2: #0d1b33;
+  --panel: #12294a;
+  --panel-2: #16355e;
+  --ink: #e8f0ff;
+  --muted: #8d9cbd;
+  --line: #24406b;
+  --accent: #45c7b6;
+  --gold: #fdc94f;
+  --radius: 14px;
+  font-family: 'Barlow Condensed', ui-sans-serif, system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); overflow: hidden; }
+h1, h2, p { margin: 0; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+
+.kit { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+
+.kit__top {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--bg-2);
+}
+.kit__brand { display: flex; align-items: center; gap: 11px; }
+.kit__brand img { width: 34px; height: 34px; }
+.kit__brand h1 { font-size: 18px; letter-spacing: .02em; }
+.kit__brand p { font-size: 12px; color: var(--muted); }
+.kit__top-actions { display: flex; gap: 8px; }
+
+.btn {
+  border: 1px solid var(--line); background: var(--panel);
+  border-radius: 10px; padding: 8px 14px; font-size: 13px; font-weight: 600;
+}
+.btn:hover { border-color: var(--accent); }
+.btn--primary { background: var(--accent); color: #06231f; border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: default; }
+
+.kit__body { flex: 1; display: grid; grid-template-columns: 260px 1fr; min-height: 0; }
+
+.kit__steps {
+  overflow-y: auto; border-right: 1px solid var(--line);
+  background: var(--bg-2); padding: 10px;
+}
+.kit__step {
+  display: flex; align-items: center; gap: 11px; width: 100%; text-align: left;
+  border: 1px solid transparent; background: transparent;
+  padding: 9px 11px; border-radius: 11px; margin-bottom: 2px;
+}
+.kit__step:hover { background: var(--panel); }
+.kit__step.is-active { background: var(--panel-2); border-color: var(--accent); }
+.kit__step-n {
+  width: 24px; height: 24px; flex: none; border-radius: 50%;
+  display: grid; place-items: center; font-size: 12px; font-weight: 700;
+  border: 1px solid var(--line); color: var(--muted);
+}
+.kit__step.is-active .kit__step-n { background: var(--accent); color: #06231f; border-color: var(--accent); }
+.kit__step.is-done .kit__step-n { border-color: var(--accent); color: var(--accent); }
+.kit__step-label { font-size: 14px; font-weight: 600; }
+.kit__step-label small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
+
+.kit__stage { position: relative; min-width: 0; }
+.kit__canvas { position: absolute; inset: 0; }
+.kit__canvas canvas { display: block; }
+
+.kit__hud {
+  position: absolute; left: 22px; bottom: 84px; max-width: 460px;
+  background: rgba(13, 27, 51, .82); backdrop-filter: blur(6px);
+  border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 16px 18px;
+}
+.kit__kicker { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--gold); font-weight: 700; }
+.kit__title { font-size: 22px; margin: 4px 0 7px; letter-spacing: .01em; }
+.kit__intro { font-size: 13.5px; line-height: 1.5; color: #c9d6ec; }
+.kit__code { margin-top: 10px; display: grid; gap: 5px; }
+.kit__codeline {
+  display: grid; grid-template-columns: 8px 1fr auto; align-items: center; gap: 8px;
+  font-size: 12px;
+}
+.kit__codeline .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.kit__codeline code { font-family: ui-monospace, Menlo, monospace; color: var(--ink); white-space: pre; overflow-x: auto; }
+.kit__codeline em { font-style: normal; color: var(--gold); font-size: 11px; }
+.kit__codeline--map { grid-template-columns: 1fr auto; }
+.kit__codeline--map .note { grid-column: 1 / -1; color: var(--muted); font-size: 11px; }
+
+.kit__nav {
+  position: absolute; left: 22px; right: 22px; bottom: 20px;
+  display: flex; align-items: center; gap: 12px;
+}
+.kit__count { flex: 1; text-align: center; color: var(--muted); font-size: 13px; }
+
+@media (max-width: 820px) {
+  .kit__body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .kit__steps { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--line); }
+  .kit__step { min-width: 130px; }
+  .kit__hud { left: 12px; right: 12px; max-width: none; bottom: 78px; }
+  .kit__nav { left: 12px; right: 12px; }
+}

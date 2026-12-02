@@ -1,0 +1,146 @@
+// scene.js — Three.js scene, part factory, and step-by-step reveal.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+
+export function createScene(container) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  container.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0f2443);
+
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 500);
+  camera.position.set(34, 30, 40);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.target.set(0, 2, 0);
+  controls.minDistance = 18;
+  controls.maxDistance = 110;
+  controls.maxPolarAngle = Math.PI * 0.52;
+
+  // lighting
+  scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x0a1a2f, 0.9));
+  const key = new THREE.DirectionalLight(0xffffff, 1.1);
+  key.position.set(20, 40, 24);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.camera.near = 1; key.shadow.camera.far = 120;
+  key.shadow.camera.left = -40; key.shadow.camera.right = 40;
+  key.shadow.camera.top = 40; key.shadow.camera.bottom = -40;
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(0x45c7b6, 0.5);
+  rim.position.set(-24, 16, -20);
+  scene.add(rim);
+
+  // ground
+  const ground = new THREE.Mesh(
+    new THREE.CircleGeometry(70, 64),
+    new THREE.MeshStandardMaterial({ color: 0x0d1b33, roughness: 1 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -1.6;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const root = new THREE.Group();
+  scene.add(root);
+
+  // ---- part factory -------------------------------------------------------
+  const spinning = []; // {mesh, speed}
+  function makePart(p) {
+    let mesh;
+    if (p.kind === 'cyl') {
+      mesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(p.r, p.r, p.h, 24),
+        new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.6, metalness: 0.2 })
+      );
+    } else if (p.kind === 'fan') {
+      const g = new THREE.Group();
+      const ring = new THREE.Mesh(
+        new THREE.CylinderGeometry(p.r, p.r, p.h, 32),
+        new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.7 })
+      );
+      g.add(ring);
+      const hub = new THREE.Mesh(
+        new THREE.CylinderGeometry(p.r * 0.28, p.r * 0.28, p.h + 0.1, 20),
+        new THREE.MeshStandardMaterial({ color: 0x3a3d44 })
+      );
+      g.add(hub);
+      for (let b = 0; b < 7; b++) {
+        const blade = new THREE.Mesh(
+          new THREE.BoxGeometry(p.r * 1.4, 0.12, p.r * 0.42),
+          new THREE.MeshStandardMaterial({ color: 0x2c3038, roughness: 0.6 })
+        );
+        blade.position.y = p.h * 0.5 + 0.02;
+        blade.rotation.y = (b / 7) * Math.PI * 2;
+        blade.position.x = Math.cos(blade.rotation.y) * p.r * 0.5;
+        blade.position.z = Math.sin(blade.rotation.y) * p.r * 0.5;
+        g.add(blade);
+      }
+      spinning.push({ mesh: g, speed: 2.2 });
+      mesh = g;
+    } else {
+      // box / die
+      const mat = new THREE.MeshStandardMaterial({
+        color: p.color,
+        roughness: p.kind === 'die' ? 0.35 : 0.7,
+        metalness: p.kind === 'die' ? 0.5 : 0.15,
+      });
+      mesh = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h, p.d), mat);
+      if (p.top) {
+        const cap = new THREE.Mesh(
+          new THREE.BoxGeometry(p.w * 0.96, 0.08, p.d * 0.96),
+          new THREE.MeshStandardMaterial({ color: p.top, roughness: 0.3, metalness: 0.6 })
+        );
+        cap.position.y = p.h / 2 + 0.05;
+        mesh.add(cap);
+      }
+    }
+    mesh.position.set(p.x, (p.y || 0) + (p.h ? p.h / 2 : 0), p.z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  // Build all parts, grouped by step index, hidden initially.
+  const stepGroups = [];
+  let flatIndex = 0;
+  return {
+    renderer, scene, camera, controls,
+    setSize(w, h) {
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    },
+    // reveal parts for steps [0..upto]; returns nothing
+    reveal(upto, steps) {
+      // clear
+      while (root.children.length) root.remove(root.children[0]);
+      spinning.length = 0;
+      for (let s = 0; s <= upto && s < steps.length; s++) {
+        for (const p of steps[s].parts) root.add(makePart(p));
+      }
+    },
+    resetView() {
+      camera.position.set(34, 30, 40);
+      controls.target.set(0, 2, 0);
+    },
+    topView() {
+      camera.position.set(0.1, 60, 0.1);
+      controls.target.set(0, 0, 0);
+    },
+    render() {
+      controls.update();
+      for (const s of spinning) s.mesh.rotation.y += s.speed * 0.016;
+      renderer.render(scene, camera);
+    },
+    dispose() {
+      renderer.dispose();
+    },
+  };
+}
