@@ -16,6 +16,7 @@ app.innerHTML = `
       </div>
       <div class="kit__top-actions">
         <span class="btn kit__count-badge" id="partCount">0 parts</span>
+        <button class="btn" id="runBtn">▶ Run</button>
         <button class="btn" id="explodeBtn">Explode</button>
         <button class="btn" id="viewBtn">Top view</button>
         <button class="btn" id="resetBtn">Reset view</button>
@@ -118,6 +119,11 @@ document.getElementById('explodeBtn').onclick = (e) => {
   const on = !view.isExploded();
   view.setExploded(on);
   e.currentTarget.textContent = on ? 'Assemble' : 'Explode';
+};
+document.getElementById('runBtn').onclick = (e) => {
+  const on = !view.isRunning();
+  view.setRunning(on);
+  e.currentTarget.textContent = on ? '❙❙ Stop' : '▶ Run';
 };
 
 function updatePartCount() {

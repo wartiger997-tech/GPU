@@ -50,7 +50,9 @@ export function createScene(container) {
   const root = new THREE.Group();
   scene.add(root);
   let exploded = false;
+  let running = false;
   let curUpto = 0, curSteps = [];
+  const allMeshes = [];
 
   // ---- part factory -------------------------------------------------------
   const spinning = []; // {mesh, speed}
@@ -125,10 +127,12 @@ export function createScene(container) {
       while (root.children.length) root.remove(root.children[0]);
       spinning.length = 0;
       let idx = 0;
+      allMeshes.length = 0;
       for (let s = 0; s <= upto && s < steps.length; s++) {
         for (const p of steps[s].parts) {
           const m = makePart(p);
           if (exploded) m.position.y += idx * 1.6; // lift each part for an exploded view
+          m.traverse((o) => { if (o.isMesh && o.material) { o.material.emissive = new THREE.Color(0x45c7b6); o.material.emissiveIntensity = 0; allMeshes.push(o); } });
           root.add(m);
           idx++;
         }
@@ -136,6 +140,8 @@ export function createScene(container) {
     },
     setExploded(v) { exploded = v; this.reveal(curUpto, curSteps); },
     isExploded() { return exploded; },
+    setRunning(v) { running = v; if (!v) allMeshes.forEach((o) => (o.material.emissiveIntensity = 0)); },
+    isRunning() { return running; },
     resetView() {
       camera.position.set(34, 30, 40);
       controls.target.set(0, 2, 0);
@@ -147,6 +153,13 @@ export function createScene(container) {
     render() {
       controls.update();
       for (const s of spinning) s.mesh.rotation.y += s.speed * 0.016;
+      if (running && allMeshes.length) {
+        const t = performance.now() / 600;
+        for (let i = 0; i < allMeshes.length; i++) {
+          const wave = Math.sin(t - i * 0.5);
+          allMeshes[i].material.emissiveIntensity = 0.25 + 0.35 * (wave * 0.5 + 0.5);
+        }
+      }
       renderer.render(scene, camera);
     },
     dispose() {

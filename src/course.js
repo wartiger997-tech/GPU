@@ -2555,7 +2555,134 @@ const overclocking = {
   ],
 };
 
-export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking];
+// ==========================================================================
+// CHAPTER 40 — Numerics
+// ==========================================================================
+const numerics = {
+  id: 'numerics',
+  title: 'Numerics',
+  blurb: 'Floating point, denormals and reproducible reductions.',
+  lessons: [
+    {
+      id: 'float',
+      title: 'Floating point',
+      summary: 'Sign, exponent, mantissa — and why order matters.',
+      steps: [
+        {
+          short: 'FP',
+          title: 'Not the reals you learned',
+          body: `A float is <b>sign · exponent · mantissa</b>. Addition is not associative in floating
+                point, so a parallel reduction gives slightly different results than a serial one —
+                expected, not a bug. Compare with a tolerance and fix the order when you need determinism.`,
+          code: [
+            { t: 'float f = 1e20f + 1.0f - 1e20f; // != 0', hw: 'die' },
+            { t: '// order changes the result', hw: 'sm' },
+          ],
+          goals: [{ text: 'FP add is not associative', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', -10, 0, gpu(-10, 0, { c: 'green' }) + topText(-10, 0, 16, ['FP'])),
+              N('sm', 10, 0, sm(10, 0, { w: 6, d: 6, h: 8 })),
+            ],
+            flows: [{ route: ['sm', 'die'], kind: 'msg', rate: 1 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'denormal',
+      title: 'Denormals',
+      summary: 'Tiny numbers that are extremely slow to compute.',
+      steps: [
+        {
+          short: 'Denormals',
+          title: 'A hidden performance cliff',
+          body: `<b>Denormal</b> (subnormal) numbers near zero are handled by a slow microcode path,
+                tanking throughput. Flush-to-zero (<b>FTZ</b>) mode treats them as zero to keep speed —
+                a common, safe optimisation for graphics and many simulations.`,
+          code: [
+            { t: '// FTZ: denormals -> 0, fast', hw: 'die' },
+            { t: 'set FTZ / DAZ flags', hw: 'sm' },
+          ],
+          goals: [{ text: 'FTZ avoids the slow path', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('die', 0, 0, gpu(0, 0, { c: 'orange', w: 10, d: 10 }) + topText(0, 0, 16, ['FTZ'])),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['sm', 'die'], kind: 'write', rate: 1.2 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+// ==========================================================================
+// CHAPTER 41 — Bandwidth
+// ==========================================================================
+const bandwidth = {
+  id: 'bandwidth',
+  title: 'Bandwidth',
+  blurb: 'Compression and the raw limits of moving bytes.',
+  lessons: [
+    {
+      id: 'compression',
+      title: 'Memory compression',
+      summary: 'Lossless in-cache compression buys effective bandwidth.',
+      steps: [
+        {
+          short: 'Compress',
+          title: 'More bytes per second, for free',
+          body: `Modern GPUs <b>losslessly compress</b> data in the framebuffer and caches, so more
+                useful bytes cross the bus per second. It is transparent to you but raises effective
+                bandwidth — a big reason tiled and deferred renderers stay fast.`,
+          code: [
+            { t: '// framebuffer compressed in VRAM', hw: 'vram' },
+            { t: 'read: decompress on the fly', hw: 'sm' },
+          ],
+          goals: [{ text: 'Lossless = free bandwidth', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', 0, 0, vram(0, 0, { c: 'violet', h: 28 })),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['vram', 'sm'], kind: 'write', rate: 1.4 }],
+          }),
+        },
+      ],
+    },
+    {
+      id: 'roofline-bw',
+      title: 'Bandwidth wall',
+      summary: 'When you are limited by bytes, not math.',
+      steps: [
+        {
+          short: 'BW wall',
+          title: 'Memory-bound by design',
+          body: `If arithmetic intensity is low, you hit the <b>bandwidth wall</b>: the SMs starve
+                waiting on VRAM. Fixes are to raise intensity (tiling, reuse, fusion) or cut bytes
+                (lower precision, compression) — throwing more FLOPs at it does nothing.`,
+          code: [
+            { t: '// low FLOPs/byte -> memory-bound', hw: 'vram' },
+            { t: 'tile + fuse to raise intensity', hw: 's1' },
+          ],
+          goals: [{ text: 'Raise intensity or cut bytes', step: 0 }],
+          scene: () => ({
+            nodes: [
+              N('vram', -12, 0, vram(-12, 0, { c: 'red' })),
+              N('s1', 12, 0, box(12, 0, { w: 6, d: 6, h: 6, c: 'yellow' })),
+              N('sm', 0, 12, sm(0, 12, { w: 8, d: 8, h: 6 })),
+            ],
+            flows: [{ route: ['vram', 's1'], kind: 'write', rate: 1.3 }, { route: ['s1', 'sm'], kind: 'write', rate: 1 }],
+          }),
+        },
+      ],
+    },
+  ],
+};
+
+export const course = [foundations, memory, cuda, boardDev, advanced, performance, precision, advancedCuda, boardInDepth, debugging, memoryDeep, multiGpu, tensorCores, drivers, graphics, optimization, interconnects, concurrency, deployment, dataMovement, powerThermal, testing, emerging, portable, observability, realtime, security, toolchain, modeling, distributed, serving, quantization, pools, renderTech, colorOutput, asyncCopy, errors, smInternals, overclocking, numerics, bandwidth];
 
 // ---- Practice exercises ---------------------------------------------------
 // Each exercise: a prompt, a starter (buggy/naive) snippet, the task, and a
